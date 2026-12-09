@@ -10,6 +10,7 @@ use App\Application\Ports\CodiAvailability;
 use App\Application\Ports\EventPublisher;
 use App\Application\Ports\IdGenerator;
 use App\Application\Ports\NotificationReader;
+use App\Application\Ports\PaymentAccountProbe;
 use App\Application\Ports\PaymentGateway;
 use App\Application\Ports\PaymentLedger;
 use App\Application\Ports\PaymentMatcher;
@@ -22,6 +23,7 @@ use App\Application\Ports\UnitOfWork;
 use App\Application\Ports\WebhookInbox;
 use App\Application\Reconciliation\RuleMatcher;
 use App\Application\UseCases\AssistOrganizer;
+use App\Application\UseCases\DiagnosePey;
 use App\Application\UseCases\DraftDedication;
 use App\Application\UseCases\HandlePaymentNotification;
 use App\Application\UseCases\OpenPool;
@@ -45,7 +47,9 @@ use App\Infrastructure\Persistence\DbUnitOfWork;
 use App\Infrastructure\Persistence\DbWebhookInbox;
 use App\Infrastructure\Pey\CodiSwitch;
 use App\Infrastructure\Pey\HttpWebhookDelivery;
+use App\Infrastructure\Pey\NoAccountProbe;
 use App\Infrastructure\Pey\ObservedPaymentGateway;
+use App\Infrastructure\Pey\PeyAccountProbe;
 use App\Infrastructure\Pey\PeyHttpGateway;
 use App\Infrastructure\Pey\PeyNotificationReader;
 use App\Infrastructure\Pey\PeySimulator;
@@ -140,6 +144,21 @@ final class CuadraServiceProvider extends ServiceProvider
             (int) config('cuadra.pey.codi_recheck_seconds'),
         ));
         $this->app->bind(CodiAvailability::class, CodiSwitch::class);
+        $this->app->bind(PaymentAccountProbe::class, fn (Application $app) => self::isLive()
+            ? new PeyAccountProbe(
+                $app->make(Http::class),
+                (string) config('cuadra.pey.base_url'),
+                (string) config('cuadra.pey.api_key'),
+                (int) config('cuadra.pey.timeout_seconds'),
+            )
+            : new NoAccountProbe);
+        $this->app->bind(DiagnosePey::class, fn (Application $app) => new DiagnosePey(
+            $app->make(PaymentAccountProbe::class),
+            $app->make(ServiceHealth::class),
+            self::isLive(),
+            config('cuadra.pey.codi') === 'off',
+            is_string(config('cuadra.pey.bank_account_id')) ? (string) config('cuadra.pey.bank_account_id') : null,
+        ));
         $this->app->bind(PaymentGateway::class, fn (Application $app) => new ObservedPaymentGateway(
             self::isLive()
                 ? new PeyHttpGateway(

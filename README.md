@@ -179,6 +179,10 @@ Laravel 13 + PHP 8.4 con arquitectura limpia: [`docs/ARCHITECTURE.md`](docs/ARCH
 7. ✅ **Cobro sin CoDi** — mientras Pey no active CoDi en la cuenta, Cuadra cobra con tarjeta (liga de Pey) sin
    que nadie lo note como error: `PEY_CODI=auto|on|off`, detección al primer rechazo con reintento cada 10 min, nada
    se aparta si CoDi no está, el celular cambia a tarjeta sin perder lo escrito, aviso al organizador y `codi` en
-   `/healthz`. ADR 0012. Falta lo externo: el cargo real con tarjeta.
+   `/healthz`. ADR 0012.
+8. ✅ **Diagnóstico de Pey** — qué le falta a la cuenta para cobrar, sin crear nada en Pey: cada método se juzga por
+   sus propios cobros, `cuadra:pey-doctor`, panel «Tu cuenta de Pey» en el organizador con los pasos del portal
+   (Finanzas → cuenta «stripe»/«codi», Desarrollador → vincularla a la key) y mensaje claro para quien paga. ADR 0013.
+   Falta lo externo: vincular una cuenta de pago a la key y el cargo real.
 
 Puertos reservados: 7280 (app), 7281 (Vite), 7282 (Reverb local), 7286 (prueba de carga), 7288 (Reverb E2E), 7289 (E2E).

@@ -89,3 +89,10 @@ Si el preflight falla, `web` no arranca y `deploy.sh` muestra qué falta (sin va
    escaneas el QR de la mesa con la **cámara**, eliges tu parte y pagas con tarjeta en la página de Pey; al volver, la
    página espera la confirmación del banco. Con `PEY_CODI=auto` Cuadra lo detecta sola al primer rechazo y vuelve a
    probar CoDi cada 10 minutos. Cuando Pey lo active: `PEY_CODI=auto` y `--sync-env`.
+7. **Si un cobro falla**, el organizador muestra el panel «Tu cuenta de Pey» con los pasos (ADR 0013). También en el
+   servidor: `docker compose -f src/deploy/compose.yaml exec -T web php artisan cuadra:pey-doctor`. Lo más común es
+   que la API key no tenga una **cuenta de pago vinculada**:
+   - En portal.pey.mx → Finanzas, crea la cuenta «stripe» (tarjeta) y la «codi» (CLABE; Banxico tarda unos 5 días
+     hábiles).
+   - En Desarrollador, vincúlalas a la key. Si hay que crear una key nueva, actualiza `PEY_API_KEY`, vuelve a
+     registrar el webhook y pon el nuevo `whsec_` en `PEY_WEBHOOK_SECRET`; luego corre `--sync-env`.

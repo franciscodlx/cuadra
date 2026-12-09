@@ -20,16 +20,19 @@ use App\Application\Ports\ServiceHealth;
  */
 final readonly class ObservedPaymentGateway implements PaymentGateway
 {
+    /** Cobros con liga de pago (tarjeta): de aquí sabe el diagnóstico si la key tiene cuenta «stripe» (ADR 0013). */
+    public const string CARD = 'card';
+
     public function __construct(private PaymentGateway $inner, private ServiceHealth $health) {}
 
     public function createQr(CodiCharge $charge): array
     {
-        return $this->observeCodi(fn () => $this->observe(fn () => $this->inner->createQr($charge)));
+        return $this->observeCharge(CodiSwitch::SERVICE, fn () => $this->observe(fn () => $this->inner->createQr($charge)));
     }
 
     public function sendPushNotification(CodiCharge $charge, string $phone): array
     {
-        return $this->observeCodi(fn () => $this->observe(fn () => $this->inner->sendPushNotification($charge, $phone)));
+        return $this->observeCharge(CodiSwitch::SERVICE, fn () => $this->observe(fn () => $this->inner->sendPushNotification($charge, $phone)));
     }
 
     public function getTransaction(string $transactionId): ?ConfirmedTransaction
@@ -44,7 +47,7 @@ final readonly class ObservedPaymentGateway implements PaymentGateway
 
     public function createPaymentLink(PaymentLinkCharge $charge): array
     {
-        return $this->observe(fn () => $this->inner->createPaymentLink($charge));
+        return $this->observeCharge(self::CARD, fn () => $this->observe(fn () => $this->inner->createPaymentLink($charge)));
     }
 
     public function listPaymentLinkTransactions(string $paymentLinkId): array
@@ -77,16 +80,17 @@ final readonly class ObservedPaymentGateway implements PaymentGateway
      * @param  \Closure(): T  $call
      * @return T
      */
-    private function observeCodi(\Closure $call): mixed
+    private function observeCharge(string $service, \Closure $call): mixed
     {
         try {
             $result = $call();
-            $this->health->ok(CodiSwitch::SERVICE);
+            $this->health->ok($service);
 
             return $result;
         } catch (PaymentProviderError $e) {
-            if ($e->kind() === PaymentProviderError::CODI_NOT_ENABLED) {
-                $this->health->failed(CodiSwitch::SERVICE, $e->kind(), $e->getMessage());
+            // Solo lo que dice algo de la cuenta; un Pey caído no apaga un método de pago.
+            if (in_array($e->kind(), [PaymentProviderError::CODI_NOT_ENABLED, PaymentProviderError::PAYMENTS_NOT_ENABLED], true)) {
+                $this->health->failed($service, $e->kind(), $e->getMessage());
             }
             throw $e;
         }

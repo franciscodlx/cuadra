@@ -231,6 +231,15 @@ export interface ClosingReport {
   balanced: boolean;
 }
 
+/** Qué le falta a la cuenta de Pey para cobrar (ADR 0013). */
+export interface PeyDiagnosis {
+  status: 'ok' | 'simulator' | 'key_rejected' | 'no_payment_accounts' | 'codi_pending' | 'codi_error' | 'unreachable' | 'untested';
+  title: string;
+  steps: string[];
+  card: boolean | null;
+  codi: boolean | null;
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -346,7 +355,11 @@ export const api = {
       true,
     ),
   health: () =>
-    call<{ mode: 'live' | 'simulator'; pey: { ok: boolean | null; message: string | null; at: string | null } | null }>(
+    call<{
+      mode: 'live' | 'simulator';
+      pey: { ok: boolean | null; message: string | null; at: string | null } | null;
+      diagnosis: PeyDiagnosis;
+    }>(
       'GET',
       '/operator/health',
       undefined,

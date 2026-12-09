@@ -45,7 +45,8 @@ final readonly class CodiSwitch implements CodiAvailability
     private function recentlyNotEnabled(): bool
     {
         $last = $this->health->last(self::SERVICE);
-        if ($last === null || $last['ok'] || $last['kind'] !== PaymentProviderError::CODI_NOT_ENABLED) {
+        $accountSaysNo = [PaymentProviderError::CODI_NOT_ENABLED, PaymentProviderError::PAYMENTS_NOT_ENABLED];
+        if ($last === null || $last['ok'] || ! in_array($last['kind'], $accountSaysNo, true)) {
             return false;
         }
         $at = \DateTimeImmutable::createFromFormat(DATE_ATOM, $last['at']);

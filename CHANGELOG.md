@@ -2,6 +2,19 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Commits: Conventional Commits.
 
+## [1.2.0] — 2026-12-09 · Diagnóstico de la cuenta de Pey
+
+### Agregado
+- `cuadra:pey-doctor` y `diagnosis` en `/api/operator/health`: qué le falta a la cuenta de Pey (key rechazada, sin
+  cuenta de pago vinculada, CoDi en registro o rechazado por Banxico), solo con consultas de lectura (ADR 0013).
+- Panel «Tu cuenta de Pey» en el organizador con los pasos del portal y «Revisar otra vez».
+- `PEY_BANK_ACCOUNT_ID` (opcional) para leer el estado CoDi de la cuenta bancaria.
+
+### Corregido
+- Una key sin cuenta de pago («has no payment methods enabled» o «Missing bankAccountId or stripeAccountId») ya no se
+  muestra como «El banco rechazó el cobro»: la persona lee que la bolsa aún no puede recibir pagos y que no se cobró nada.
+- Las pruebas ya no dependen de `PEY_CODI` en el `.env` local.
+
 ## [1.1.0] — 2026-12-09 · Cobro con tarjeta mientras Pey activa CoDi
 
 ### Agregado

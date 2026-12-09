@@ -34,7 +34,10 @@ final class PaymentProviderError extends \RuntimeException
             return self::UNAVAILABLE;
         }
         $text = $this->message.' '.($this->type ?? '');
-        if (preg_match('/payment methods?/i', $text) === 1 && preg_match('/enabled|habilitad|activ/i', $text) === 1) {
+        // Sin cuenta de pago vinculada a la key: «has no payment methods enabled» o
+        // «Missing bankAccountId or stripeAccountId in auth information» (docs.pey.mx, ADR 0013).
+        if ((preg_match('/payment methods?/i', $text) === 1 && preg_match('/enabled|habilitad|activ/i', $text) === 1)
+            || preg_match('/missing (bankAccountId|stripeAccountId)/i', $text) === 1) {
             return self::PAYMENTS_NOT_ENABLED;
         }
 

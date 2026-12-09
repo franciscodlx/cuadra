@@ -6,6 +6,7 @@ import { AskMuse } from '../components/AskMuse';
 import { CardEditor } from '../components/CardEditor';
 import { ClosingReport } from '../components/ClosingReport';
 import { InvoiceImport } from '../components/InvoiceImport';
+import { PeyStatus } from '../components/PeyStatus';
 import { StrayPayments } from '../components/StrayPayments';
 import { Announcer } from '../components/Announcer';
 import { ErrorBanner, Layout } from '../components/Layout';
@@ -154,6 +155,8 @@ function Organizer() {
         </nav>
         <div className="organizer-main">
           {error && <ErrorBanner>{error}</ErrorBanner>}
+          {/* Solo con el token ya aceptado (las bolsas cargaron): un token equivocado no suma intentos fallidos. */}
+          {pools !== null && <PeyStatus />}
           {selected === STRAYS ? (
             <StrayPayments onChanged={setStrayCount} />
           ) : selected ? (

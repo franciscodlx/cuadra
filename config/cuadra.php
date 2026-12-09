@@ -30,6 +30,8 @@ return [
         // ¿Se ofrece CoDi (QR, aviso al celular)? auto: sí, hasta que Pey diga que la cuenta no lo tiene activado
         // (entonces solo tarjeta y se reintenta cada codi_recheck_seconds) · on · off: solo tarjeta (ADR 0012).
         'codi' => env('PEY_CODI', 'auto'),
+        // Opcional: id de la cuenta bancaria en Pey (Finanzas), para que el diagnóstico lea su estado CoDi ante Banxico.
+        'bank_account_id' => env('PEY_BANK_ACCOUNT_ID'),
         'codi_recheck_seconds' => (int) env('PEY_CODI_RECHECK_SECONDS', 600),
     ],
 
