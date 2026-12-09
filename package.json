@@ -1,0 +1,21 @@
+{
+    "$schema": "https://www.schemastore.org/package.json",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "prepare": "husky",
+        "check": "composer check"
+    },
+    "devDependencies": {
+        "@commitlint/cli": "^21.3.0",
+        "@commitlint/config-conventional": "^21.3.0",
+        "concurrently": "^10.0.3",
+        "husky": "^9.1.7",
+        "lint-staged": "^16.4.0"
+    },
+    "name": "cuadra",
+    "description": "Cuadra: cuentas compartidas, conciliación y cupos que se confirman al pagar. CoDi (API de Pey) + Muse. Hackatón México 2026.",
+    "lint-staged": {
+        "*.php": "vendor/bin/pint"
+    }
+}

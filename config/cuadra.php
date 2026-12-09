@@ -1,0 +1,45 @@
+<?php
+
+/*
+| Configuración de Cuadra. Los secretos viven SOLO en .env (nunca en git):
+|   PEY_API_KEY, PEY_WEBHOOK_SECRET, ADMIN_TOKEN, MODEL_API_KEY.
+*/
+return [
+
+    // Quien organiza usa este token (Authorization: Bearer ...) para abrir y cerrar bolsas.
+    'admin_token' => env('ADMIN_TOKEN'),
+
+    'pey' => [
+        // simulator: sin dinero real (por defecto) · live: API real de Pey, cobra de verdad.
+        'mode' => env('PEY_MODE', 'simulator'),
+        'base_url' => env('PEY_BASE_URL', 'https://api.pey.mx'),
+        'api_key' => env('PEY_API_KEY'),
+        // whsec_... que muestra el portal de Pey UNA vez al crear el webhook. El simulador usa uno de desarrollo.
+        'webhook_secret' => env('PEY_WEBHOOK_SECRET'),
+        'webhook_tolerance_seconds' => (int) env('PEY_WEBHOOK_TOLERANCE_SECONDS', 300),
+        // Re-consultar la transacción en Pey antes de cumplir el cupo (ADR 0002).
+        'confirm_with_provider' => (bool) env('PEY_CONFIRM_WITH_PROVIDER', true),
+        'timeout_seconds' => (int) env('PEY_TIMEOUT_SECONDS', 10),
+        // Vigencia de cada cobro (QR, notificación). En el taller, nunca más que el apartado.
+        'charge_ttl_seconds' => (int) env('PEY_CHARGE_TTL_SECONDS', 900),
+        // Margen después de expirar en que la conciliación todavía pregunta (el banco puede tardar).
+        'reconcile_grace_seconds' => (int) env('PEY_RECONCILE_GRACE_SECONDS', 600),
+    ],
+
+    // Minutos que un lugar del taller queda apartado mientras la persona paga.
+    'hold_minutes' => (int) env('CUADRA_HOLD_MINUTES', 10),
+
+    // Muse (Meta Model API): el agente llega en la iteración 3.
+    'muse' => [
+        'api_key' => env('MODEL_API_KEY'),
+        'base_url' => env('MUSE_BASE_URL', 'https://api.meta.ai/v1'),
+        'model' => env('MUSE_CHAT_MODEL', 'muse-spark-1.3'),
+        'reasoning_effort' => env('MUSE_REASONING_EFFORT', 'low'),
+    ],
+
+    // Límites (ADR 0005).
+    'pay_rate_per_minute' => (int) env('CUADRA_PAY_RATE_PER_MINUTE', 60),
+    'push_per_phone_per_10_minutes' => (int) env('CUADRA_PUSH_PER_PHONE', 3),
+    'admin_failures_per_minute' => (int) env('CUADRA_ADMIN_FAILURES_PER_MINUTE', 10),
+    'webhook_max_bytes' => (int) env('CUADRA_WEBHOOK_MAX_BYTES', 65536),
+];

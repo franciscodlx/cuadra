@@ -1,0 +1,25 @@
+# CLAUDE.md — Cuadra
+
+Hackatón México 2026, reto «Coordinación y control para negocios» (casos 16–20): una bolsa con cupos que se confirman
+al pagar con CoDi (API de Pey); Muse (Meta) como agente desde la iteración 3. Guía: `README.md`. Arquitectura:
+`docs/ARCHITECTURE.md`. Decisiones: `docs/adr/`.
+
+## Reglas del proyecto
+
+- **Nunca `git commit` ni `git push`**: el usuario hace los commits. Al cerrar cada iteración, entrega el mensaje (Conventional Commits, en español) y cómo probar.
+- **Secretos:** `.env` en la raíz (`PEY_API_KEY`, `PEY_WEBHOOK_SECRET`, `ADMIN_TOKEN`, `MODEL_API_KEY`). No lo leas ni imprimas valores; si necesitas comprobarlo, revisa solo que la variable exista o su longitud.
+- **Dinero real:** `PEY_MODE=live` cobra de verdad (Pey no tiene sandbox). No ejecutes cobros live sin que el usuario lo pida. Para todo lo demás usa el simulador.
+- **Capas (ADR 0003):** `app/Domain` (PHP puro) ← `app/Application` (casos de uso + puertos) ← `app/Infrastructure` | `app/Http` | `app/Console`. Nada de Eloquent ni facades en Domain/Application; `tests/Unit/ArchTest.php` lo hace cumplir.
+- **Un motor (ADR 0001):** los cinco casos son tipos de `Pool`. Una regla nueva de un caso va en el agregado, no en el controlador.
+- **Dinero en centavos** (`Money`) en el dominio; a pesos solo en los bordes (Pey, HTTP).
+- **Idempotencia (ADR 0002):** cualquier efecto nuevo de un pago va en `PaymentApplier` → `Pool::applyPayment` (lo usan webhook y conciliación), dentro de la `UnitOfWork`; publicar solo vía `AfterCommit`.
+- **Cupos escasos (ADR 0006):** nunca confirmar más lugares de los que hay; un pago sin lugar queda `overflow` («por devolver»).
+- **Webhooks** en `routes/webhooks.php`, fuera del grupo `web` (sin CSRF/sesión).
+- **Rutas en caché:** nada de lógica en el callback `then:` de `bootstrap/app.php` salvo registrar rutas; limitadores en `CuadraServiceProvider::boot()` (ADR 0005).
+- Composición solo en `app/Providers/CuadraServiceProvider.php`.
+- **Pruebas y scheduler:** no uses `schedule:run` en pruebas (las tareas cada 5/30 s hacen que espere el resto del minuto); llama al caso de uso.
+
+## Comandos
+
+- `composer check` (Pint + PHPStan nivel 8 + Pest) · `composer demo` (los cinco casos con el simulador) · `composer dev` (API :7280 + cola + scheduler).
+- Pruebas puntuales: `php artisan test --compact --filter=...`.

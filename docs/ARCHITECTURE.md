@@ -1,0 +1,53 @@
+# Arquitectura de Cuadra
+
+## Capas
+
+```
+app/Domain          Pool (agregado) · Slot · PaymentRequest · Money · Phone · PoolEvent      ← PHP puro
+app/Application     Casos de uso + puertos (interfaces)                                       ← solo conoce Domain
+app/Infrastructure  Db* (query builder) · Pey (HTTP real, simulador, firma) · eventos · sistema
+app/Http            Controladores delgados, FormRequests (pesos → Money), middleware del organizador
+app/Console         cuadra:demo
+app/Providers       CuadraServiceProvider: única raíz de composición
+```
+
+`tests/Unit/ArchTest.php` verifica las dependencias hacia adentro, clases finales y `strict_types`.
+
+## El agregado
+
+`Pool` carga y guarda con todos sus cupos (máx. 200) en una transacción `BEGIN IMMEDIATE` (SQLite): las reglas que
+cruzan cupos (no apartar más lugares de los que hay, completar la bolsa) se cumplen sin carreras. Los cambios dejan
+hechos (`PoolEvent`, catálogo `PoolEventType`) que la aplicación publica después del commit.
+
+| Estado del cupo | Significa |
+|---|---|
+| `pending` | espera su pago |
+| `held` | lugar del taller apartado hasta `heldUntil` |
+| `partial` | abono recibido; falta el resto (conserva el lugar) |
+| `paid` | cubierto y confirmado |
+| `expired` | apartado vencido sin pago (o soltado porque el cobro no se pudo emitir) |
+| `overflow` | pagó cuando ya no había lugar: por devolver; no cuenta como dinero de la bolsa |
+
+## Un pago, de punta a punta
+
+1. `RequestPayment`: en una transacción toma el cupo (o lo abre: aportar, apartar, patrocinar); fuera de ella emite el
+   cobro en Pey con `metadata = {paymentRequestId, poolId, slotId}` y `numRef` = referencia del cupo. Si Pey falla y
+   el cupo era nuevo, lo suelta.
+2. El banco paga → Pey avisa a `/webhooks/pey`.
+3. `HandlePaymentNotification`: firma → bandeja por `webhook-id` → `GET /transaction/{id}` en Pey → (transacción)
+   casar el cobro → `PaymentApplier`.
+4. `PaymentApplier`: libro de cargos por `transactionId` (`INSERT OR IGNORE`) → `Pool::applyPayment` → guardar.
+5. `AfterCommit`: bitácora `pool_events` (secuencia) + transmisión (`PoolEventBroadcast`, canal `bolsa.{id}`).
+6. Red de seguridad: `ReconcilePayments` cada 30 s pregunta a Pey por cobros recientes y entra por el mismo `PaymentApplier`.
+
+## Tareas programadas (`routes/console.php`)
+
+| Tarea | Cada | Qué |
+|---|---|---|
+| `cuadra:expire-holds` | 5 s | Libera apartados vencidos del taller |
+| `cuadra:reconcile-payments` | 30 s | Concilia con Pey los cobros recientes |
+
+## Datos
+
+SQLite (WAL). Fechas en segundos Unix UTC. Tablas: `pools`, `slots`, `payment_requests`, `charges` (libro),
+`webhook_deliveries` (bandeja), `pool_events` (bitácora), `sim_*` (solo simulador).
