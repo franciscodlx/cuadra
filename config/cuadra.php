@@ -37,6 +37,14 @@ return [
         'reasoning_effort' => env('MUSE_REASONING_EFFORT', 'low'),
     ],
 
+    // A dónde se conecta el navegador para los hechos en vivo (Reverb). Detrás de un túnel, el host público.
+    'realtime' => [
+        'key' => env('REVERB_APP_KEY'),
+        'host' => env('REVERB_PUBLIC_HOST', env('REVERB_HOST', 'localhost')),
+        'port' => (int) env('REVERB_PUBLIC_PORT', env('REVERB_PORT', 443)),
+        'scheme' => env('REVERB_PUBLIC_SCHEME', env('REVERB_SCHEME', 'https')),
+    ],
+
     // Límites (ADR 0005).
     'pay_rate_per_minute' => (int) env('CUADRA_PAY_RATE_PER_MINUTE', 60),
     'push_per_phone_per_10_minutes' => (int) env('CUADRA_PUSH_PER_PHONE', 3),

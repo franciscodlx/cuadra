@@ -1,0 +1,32 @@
+/** Configuración que el servidor inyecta en la página (ver PageController). */
+export interface Realtime {
+  key: string;
+  host: string;
+  port: number;
+  scheme: 'http' | 'https';
+}
+
+export type PageName = 'home' | 'organizer' | 'pool' | 'table' | 'counter';
+
+export interface Boot {
+  page: PageName;
+  poolId: string | null;
+  slotId: string | null;
+  simulator: boolean;
+  holdMinutes: number;
+  realtime: Realtime | null;
+}
+
+const fallback: Boot = { page: 'home', poolId: null, slotId: null, simulator: false, holdMinutes: 10, realtime: null };
+
+function read(): Boot {
+  const el = typeof document === 'undefined' ? null : document.getElementById('cuadra-boot');
+  if (!el?.textContent) return fallback;
+  try {
+    return { ...fallback, ...(JSON.parse(el.textContent) as Partial<Boot>) };
+  } catch {
+    return fallback;
+  }
+}
+
+export const boot: Boot = read();

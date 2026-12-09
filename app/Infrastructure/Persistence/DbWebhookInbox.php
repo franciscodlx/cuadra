@@ -33,9 +33,11 @@ final readonly class DbWebhookInbox implements WebhookInbox
         $this->db->table('webhook_deliveries')->where('delivery_id', $deliveryId)->increment('repeats');
     }
 
-    public function recent(int $limit): array
+    public function recent(int $limit, ?string $poolId = null): array
     {
-        return array_values($this->db->table('webhook_deliveries')->orderByDesc('received_at')->limit($limit)->get()
+        return array_values($this->db->table('webhook_deliveries')
+            ->when($poolId !== null, fn ($q) => $q->where('pool_id', $poolId))
+            ->orderByDesc('received_at')->limit($limit)->get()
             ->map(fn (\stdClass $row): array => [
                 'deliveryId' => (string) $row->delivery_id,
                 'eventType' => (string) $row->event_type,

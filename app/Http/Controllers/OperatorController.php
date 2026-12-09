@@ -9,6 +9,7 @@ use App\Application\Ports\WebhookInbox;
 use App\Application\UseCases\ReconcilePayments;
 use App\Providers\CuadraServiceProvider;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /** Panel del organizador: conciliar a mano, ver los avisos del banco y el estado de Pey. */
 final class OperatorController
@@ -18,9 +19,11 @@ final class OperatorController
         return response()->json($reconcile->execute());
     }
 
-    public function webhooks(WebhookInbox $inbox): JsonResponse
+    public function webhooks(Request $request, WebhookInbox $inbox): JsonResponse
     {
-        return response()->json(['deliveries' => $inbox->recent(50)]);
+        $pool = $request->query('pool');
+
+        return response()->json(['deliveries' => $inbox->recent(50, is_string($pool) && $pool !== '' ? $pool : null)]);
     }
 
     public function health(ServiceHealth $health): JsonResponse

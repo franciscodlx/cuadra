@@ -33,8 +33,19 @@ composer install && npm install && npx husky    # .npmrc tiene ignore-scripts: h
 cp .env.example .env && php artisan key:generate   # (ya existe en esta máquina)
 php artisan migrate
 composer demo        # los cinco casos en consola con el simulador de Pey
-composer dev         # API :7280 + cola + scheduler
+composer dev         # app :7280 + cola + scheduler + Reverb :7282 + Vite :7281
 ```
+
+Abre http://localhost:7280/organizar (token: `ADMIN_TOKEN` de tu `.env`), abre una bolsa y usa sus pantallas:
+
+| Pantalla | Ruta | Para quién |
+|---|---|---|
+| Organizador | `/organizar` | Abrir bolsas, ver cupos en vivo, ligas personales, «por devolver», avisos del banco, conciliar, cerrar |
+| La bolsa | `/b/{id}` · `/b/{id}/c/{cupo}` | El celular de cada quien: elige su parte, paga (notificación, QR o tarjeta) y ve «¡Quedó!» |
+| Mesa / salón | `/mesa/{id}` | Tele o laptop: QR para entrar a la bolsa y la cuadrícula llenándose en vivo |
+| Mostrador | `/mostrador/{id}` | Caso 20: «Servir una comida» solo si hay comidas pagadas; dice quién invitó |
+
+En modo simulador cada cobro trae el botón **«Simular pago del banco (demo)»**: manda el aviso firmado al webhook real.
 
 `composer demo` muestra: avisos duplicados que no cuentan doble, un aviso perdido que encuentra la conciliación, un
 pago tardío en el taller que queda «por devolver» (nunca un lugar de más), abonos a una factura y el mostrador sirviendo
@@ -93,13 +104,20 @@ curl -s localhost:7280/api/payments/<paymentRequestId>        # slot.status = pa
 
 ```bash
 composer check      # Pint + PHPStan nivel 8 + Pest (unit, feature y arquitectura)
+npm run check       # lo anterior + tsc + Vitest
+npm run e2e         # Playwright: app real + Reverb + simulador (escritorio y celular), axe WCAG 2.2 AA
 ```
 
-- **108 pruebas** Pest: dominio de los cinco casos (reparto al centavo, metas, cupo del taller, abonos, comidas),
+- **117 pruebas** Pest: dominio de los cinco casos (reparto al centavo, metas, cupo del taller, abonos, comidas),
   firma Standard Webhooks con el vector oficial, contrato de Pey (`Http::fake`), flujo webhook → cupo, duplicados por
   `webhook-id` y por `transactionId`, Pey sin confirmar (503), metadata alterada, aviso perdido + conciliación,
-  pago tardío sin lugar, privacidad de la cobranza, límites, y **reglas de arquitectura**.
-- Husky: `commit-msg` → commitlint (Conventional Commits en español) · `pre-commit` → lint-staged (Pint) + `composer check`.
+  pago tardío sin lugar, privacidad de la cobranza, límites, pantallas + CSP, y **reglas de arquitectura**.
+- **18 pruebas** Vitest: la cuadrícula de cada caso, avisos en palabras, resultado de un cobro, listas pegadas
+  (personas y facturas), formatos.
+- **32 E2E** Playwright (escritorio + Pixel 7): los cinco casos de punta a punta en el navegador, apartado del taller y
+  «sin lugares», mesa en vivo por Reverb, mostrador, liga personal de factura con abono, teclado, CSP, token inválido,
+  y **axe sin violaciones** en claro y oscuro.
+- Husky: `commit-msg` → commitlint (Conventional Commits en español) · `pre-commit` → lint-staged (Pint) + `npm run check`.
 
 ## Arquitectura
 
@@ -111,9 +129,10 @@ Laravel 13 + PHP 8.4 con arquitectura limpia: [`docs/ARCHITECTURE.md`](docs/ARCH
 1. ✅ **Núcleo** — bolsa con cupos para los cinco casos, Pey (QR, notificación, liga con tarjeta), confirmación en el
    servidor, idempotencia en tres capas, conciliación, apartados del taller con pago tardío «por devolver», simulador,
    demo de consola, 108 pruebas. ADR 0001–0006.
-2. **Pantallas accesibles** — React + TS: organizador (abrir bolsas, panel en vivo, «por devolver», avisos del banco),
-   página de la bolsa para el celular (`/b/{id}`: elige tu parte, paga con QR, notificación o tarjeta, «¡quedó!»),
-   pantalla de mesa/salón con QR y progreso en vivo, mostrador de comidas. Reverb + bitácora. Playwright + axe (WCAG 2.2 AA).
+2. ✅ **Pantallas accesibles** — React + TS: organizador (abrir bolsas pegando listas, panel en vivo, ligas personales,
+   «por devolver», avisos del banco por bolsa), la bolsa en el celular (`/b/{id}`: elige tu parte, paga con
+   notificación, QR o tarjeta, «¡Quedó!» solo con el cupo confirmado), pantalla de mesa con QR y cuadrícula en vivo,
+   mostrador de comidas. Reverb + bitácora + sondeo de respaldo, CSP. Vitest + Playwright + axe (WCAG 2.2 AA). ADR 0007.
 3. **Muse como agente** — el organizador describe la bolsa en lenguaje natural o le toma **foto al ticket** (visión) y
    Muse, con **herramientas** (tool calling) que llaman a los mismos casos de uso, propone la bolsa; nada se crea ni se
    cobra sin confirmación humana. Tarjeta colectiva del regalo con los mensajes. Evals deterministas.
@@ -124,4 +143,4 @@ Laravel 13 + PHP 8.4 con arquitectura limpia: [`docs/ARCHITECTURE.md`](docs/ARCH
 6. **Ensayo general** — carga con k6 sobre la imagen de producción + auditoría de consistencia, guion de la demo con
    plan B y prueba real de $1.
 
-Puertos reservados: 7280 (app), 7281 (Vite), 7282 (Reverb local), 7289 (E2E).
+Puertos reservados: 7280 (app), 7281 (Vite), 7282 (Reverb local), 7288 (Reverb E2E), 7289 (E2E).

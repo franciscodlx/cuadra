@@ -14,6 +14,10 @@ interface WebhookInbox
     /** Pey reentregó un aviso que ya procesamos (mismo webhook-id): solo se cuenta. */
     public function noteRepeat(string $deliveryId): void;
 
-    /** @return list<array{deliveryId: string, eventType: string, outcome: string, repeats: int, receivedAt: string}> */
-    public function recent(int $limit): array;
+    /**
+     * Los últimos avisos; con $poolId, solo los de esa bolsa (los que no se pudieron asociar no aparecen).
+     *
+     * @return list<array{deliveryId: string, eventType: string, outcome: string, repeats: int, receivedAt: string}>
+     */
+    public function recent(int $limit, ?string $poolId = null): array;
 }

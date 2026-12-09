@@ -36,3 +36,4 @@ Thumbs.db
 /.claude/settings.local.json
 /storage/evals
 /deploy/load/.env.load
+/database/e2e.sqlite*

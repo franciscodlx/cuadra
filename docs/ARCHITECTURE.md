@@ -9,6 +9,8 @@ app/Infrastructure  Db* (query builder) · Pey (HTTP real, simulador, firma) · 
 app/Http            Controladores delgados, FormRequests (pesos → Money), middleware del organizador
 app/Console         cuadra:demo
 app/Providers       CuadraServiceProvider: única raíz de composición
+resources/js        Pantallas React (ADR 0007): pages/ · components/ · lib/ (lógica pura con Vitest)
+e2e/                Playwright + axe contra la app real (e2e/serve.sh: simulador + Reverb)
 ```
 
 `tests/Unit/ArchTest.php` verifica las dependencias hacia adentro, clases finales y `strict_types`.
@@ -51,3 +53,13 @@ hechos (`PoolEvent`, catálogo `PoolEventType`) que la aplicación publica despu
 
 SQLite (WAL). Fechas en segundos Unix UTC. Tablas: `pools`, `slots`, `payment_requests`, `charges` (libro),
 `webhook_deliveries` (bandeja), `pool_events` (bitácora), `sim_*` (solo simulador).
+
+## Pantallas y tiempo real (ADR 0007)
+
+```
+PageController ─▶ cuadra.blade.php (#cuadra-boot: página, bolsa, cupo, simulador, Reverb)
+                     └─▶ main.tsx ─▶ Home · Organizer · PoolPage · TablePage · CounterPage
+usePoolLive(poolId) ── Reverb canal bolsa.{id} ──┐
+                    └─ GET /events?after=N (2 s sin WS, 15 s con WS) ─┴─▶ ingest (dedup por secuencia) ─▶ GET vista
+PaymentWaiting ── GET /api/payments/{id} cada 1.5 s ─▶ «¡Quedó!» solo con slot.status = paid
+```

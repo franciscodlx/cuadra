@@ -1,16 +1,25 @@
 <?php
 
+use App\Http\Controllers\PageController;
+use App\Http\Middleware\ContentSecurityPolicy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 /*
-| Las pantallas (React) llegan en la iteración 2. Por ahora: salud del servicio.
+| Pantallas (React): inicio, organizador, la bolsa en el celular (y la liga personal de un cupo),
+| la pantalla de mesa/salón con el QR y el mostrador de comidas.
 */
 
-Route::get('/', fn () => response()->json([
-    'app' => 'Cuadra',
-    'about' => 'Cuentas compartidas, conciliación y cupos que se confirman al pagar (CoDi + Pey).',
-]))->name('home');
+$id = '[0-9A-Za-z]{1,64}';
+
+Route::middleware(ContentSecurityPolicy::class)->group(function () use ($id): void {
+    Route::get('/', [PageController::class, 'home'])->name('home');
+    Route::get('/organizar', [PageController::class, 'organizer'])->name('organizer');
+    Route::get('/b/{poolId}', [PageController::class, 'pool'])->where('poolId', $id)->name('pool');
+    Route::get('/b/{poolId}/c/{slotId}', [PageController::class, 'slot'])->where(['poolId' => $id, 'slotId' => $id])->name('pool.slot');
+    Route::get('/mesa/{poolId}', [PageController::class, 'table'])->where('poolId', $id)->name('table');
+    Route::get('/mostrador/{poolId}', [PageController::class, 'counter'])->where('poolId', $id)->name('counter');
+});
 
 Route::get('/healthz', fn () => response()->json([
     'ok' => true,

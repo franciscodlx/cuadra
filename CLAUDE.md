@@ -17,9 +17,11 @@ al pagar con CoDi (API de Pey); Muse (Meta) como agente desde la iteración 3. G
 - **Webhooks** en `routes/webhooks.php`, fuera del grupo `web` (sin CSRF/sesión).
 - **Rutas en caché:** nada de lógica en el callback `then:` de `bootstrap/app.php` salvo registrar rutas; limitadores en `CuadraServiceProvider::boot()` (ADR 0005).
 - Composición solo en `app/Providers/CuadraServiceProvider.php`.
+- **Pantallas (ADR 0007):** `resources/js`. Lógica en `lib/` pura y con prueba (`grid.ts`, `events.ts`, `payment.ts`, `parse.ts`); las pantallas nunca suman dinero: piden la vista al servidor tras cada hecho. «¡Quedó!» solo con `slot.status = paid`. Cualquier pantalla nueva pasa axe en claro y oscuro (`e2e/accesibilidad.spec.ts`).
 - **Pruebas y scheduler:** no uses `schedule:run` en pruebas (las tareas cada 5/30 s hacen que espere el resto del minuto); llama al caso de uso.
 
 ## Comandos
 
-- `composer check` (Pint + PHPStan nivel 8 + Pest) · `composer demo` (los cinco casos con el simulador) · `composer dev` (API :7280 + cola + scheduler).
+- `composer check` (Pint + PHPStan nivel 8 + Pest) · `npm run check` (+ tsc + Vitest) · `npm run e2e` (Playwright + axe; levanta `e2e/serve.sh` en :7289 con Reverb en :7288, falla si el puerto está ocupado).
+- `composer demo` (los cinco casos con el simulador) · `composer dev` (app :7280 + cola + scheduler + Reverb :7282 + Vite :7281).
 - Pruebas puntuales: `php artisan test --compact --filter=...`.
