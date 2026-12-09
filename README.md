@@ -120,7 +120,7 @@ npm run check       # lo anterior + tsc + Vitest
 npm run e2e         # Playwright: app real + Reverb + simulador (escritorio y celular), axe WCAG 2.2 AA
 ```
 
-- **211 pruebas** Pest: dominio de los cinco casos (reparto al centavo, metas, cupo del taller, abonos, comidas),
+- **213 pruebas** Pest: dominio de los cinco casos (reparto al centavo, metas, cupo del taller, abonos, comidas),
   firma Standard Webhooks con el vector oficial, contrato de Pey (`Http::fake`), flujo webhook → cupo, duplicados por
   `webhook-id` y por `transactionId`, Pey sin confirmar (503), metadata alterada, aviso perdido + conciliación,
   pago tardío sin lugar, privacidad de la cobranza, límites, pantallas + CSP, **el agente** (contrato de Muse con
@@ -144,6 +144,8 @@ npm run e2e         # Playwright: app real + Reverb + simulador (escritorio y ce
   a punta con la mesa actualizándose por Reverb.
 - **CI** (`.github/workflows/ci.yml`, stub del hub `ci/github-franciscodlx`): PHP, web, E2E, imagen + preflight que
   rechaza live sin llaves, gitleaks.
+- **Carga y auditoría**: `deploy/load/run.sh` (imagen de producción + k6, puerto 7286; `RATE`, `SEAT_RATE`, `VUS`,
+  `DURATION`) y `php artisan cuadra:audit` (ver ADR 0011).
 - Husky: `commit-msg` → commitlint (Conventional Commits en español) · `pre-commit` → lint-staged (Pint) + `npm run check`.
 
 ## Arquitectura
@@ -170,7 +172,9 @@ Laravel 13 + PHP 8.4 con arquitectura limpia: [`docs/ARCHITECTURE.md`](docs/ARCH
    si su referencia identifica un cupo, o quedan en **«Pagos por revisar»** con sugerencias (reglas sin costo y Muse,
    que solo elige entre cupos reales) que quien organiza confirma. Facturas desde CSV de Excel con vista previa,
    devoluciones marcadas y **reporte de cierre** que comprueba banco = cupos (CSV). ADR 0010.
-6. **Ensayo general** — carga con k6 sobre la imagen de producción + auditoría de consistencia, guion de la demo con
-   plan B y prueba real de $1.
+6. ✅ **Ensayo general** — `cuadra:audit` (banco ↔ libro ↔ cupos, sin pasar por el dominio), carga con k6 sobre la
+   imagen de producción (60 s: 30,275 peticiones, 2,672 pagos, 2,461 avisos repetidos, 0 errores, ningún lugar de más),
+   guion de la demo con plan B ([`docs/DEMO.md`](docs/DEMO.md)). ADR 0011. Falta lo externo: desplegar y el cargo real
+   de $1.
 
-Puertos reservados: 7280 (app), 7281 (Vite), 7282 (Reverb local), 7288 (Reverb E2E), 7289 (E2E).
+Puertos reservados: 7280 (app), 7281 (Vite), 7282 (Reverb local), 7286 (prueba de carga), 7288 (Reverb E2E), 7289 (E2E).

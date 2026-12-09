@@ -27,6 +27,7 @@ al pagar con CoDi (API de Pey); Muse (Meta) como agente desde la iteración 3. G
 
 - `composer check` (Pint + PHPStan nivel 8 + Pest) · `npm run check` (+ tsc + Vitest) · `npm run e2e` (Playwright + axe; levanta `e2e/serve.sh` en :7289 con Reverb en :7288, falla si el puerto está ocupado).
 - `php artisan cuadra:preflight` · `deploy/smoke.sh [url]` (solo lectura, sin dinero) · `docker build -t cuadra .`
+- `php artisan cuadra:audit` (consistencia banco ↔ libro ↔ cupos) · `deploy/load/run.sh` (k6 sobre la imagen de producción, :7286; tarda ~2 min)
 - `php artisan cuadra:evals-conciliacion [--model=muse]` (pagos sin dueño)
 - `php artisan cuadra:evals [--model=muse]` (evals del agente) · `composer demo` (los cinco casos con el simulador) · `composer dev` (app :7280 + cola + scheduler + Reverb :7282 + Vite :7281).
 - Pruebas puntuales: `php artisan test --compact --filter=...`.
