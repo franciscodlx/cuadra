@@ -53,6 +53,7 @@ final readonly class GetPoolView
             'slots' => array_map(fn (Slot $s): array => self::slot($s, $organizer || $pool->kind !== PoolKind::Invoices), $slots),
             'createdAt' => $pool->createdAt->format(DATE_ATOM),
             'completedAt' => $pool->completedAt()?->format(DATE_ATOM),
+            'dedication' => $pool->dedication(),
         ];
     }
 

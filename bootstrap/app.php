@@ -1,5 +1,6 @@
 <?php
 
+use App\Application\Errors\AgentFailed;
 use App\Application\Errors\InvalidSignature;
 use App\Application\Errors\MalformedNotification;
 use App\Application\Errors\NotFound;
@@ -36,6 +37,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(fn (NotFound $e) => response()->json(['error' => $e->getMessage()], 404));
         $exceptions->render(fn (InvalidSignature $e) => response()->json(['error' => 'Firma inválida'], 401));
         $exceptions->render(fn (MalformedNotification $e) => response()->json(['error' => $e->getMessage()], 400));
+        // Muse y su respaldo fallaron (o no hay respaldo): 503, la persona puede usar el formulario.
+        $exceptions->render(fn (AgentFailed $e) => response()->json(
+            ['error' => 'Muse no está disponible en este momento. Intenta de nuevo o usa el formulario.', 'type' => 'AGENT_UNAVAILABLE'],
+            503,
+            ['Retry-After' => '30'],
+        ));
         // Nunca 502/504: detrás de Cloudflare se reemplazan por su página y se pierde el mensaje.
         // Rechazo de Pey (4xx) → 424: reintentar no sirve. Pey caído o lento → 503 con Retry-After.
         $exceptions->render(fn (PaymentProviderError $e) => match ($e->kind()) {

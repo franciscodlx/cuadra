@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AgentController;
 use App\Http\Controllers\OperatorController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PoolController;
@@ -35,4 +36,12 @@ Route::middleware(RequireAdminToken::class)->group(function () use ($id): void {
     Route::post('/operator/reconcile', [OperatorController::class, 'reconcile'])->name('operator.reconcile');
     Route::get('/operator/webhooks', [OperatorController::class, 'webhooks'])->name('operator.webhooks');
     Route::get('/operator/health', [OperatorController::class, 'health'])->name('operator.health');
+
+    // Muse (ADR 0008): propone, no crea. La tarjeta se guarda solo cuando quien organiza la confirma.
+    Route::post('/agent/assist', [AgentController::class, 'assist'])->middleware('throttle:agent')->name('agent.assist');
+    Route::post('/pools/{poolId}/dedication/draft', [AgentController::class, 'draftDedication'])
+        ->where('poolId', $id)
+        ->middleware('throttle:agent')
+        ->name('pools.dedication.draft');
+    Route::put('/pools/{poolId}/dedication', [AgentController::class, 'dedicate'])->where('poolId', $id)->name('pools.dedication');
 });

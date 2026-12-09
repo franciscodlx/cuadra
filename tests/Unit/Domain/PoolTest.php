@@ -236,3 +236,28 @@ it('un cupo pagado no recibe un cobro nuevo', function () {
 
     expect(fn () => $pool->payableSlot('s0', at()))->toThrow(DomainError::class, 'ya está pagado');
 });
+
+describe('17 · tarjeta colectiva', function () {
+    it('guarda la dedicatoria confirmada y lo avisa una sola vez', function () {
+        $pool = Pool::gift('p1', 'Regalo para Rosa', null, Money::fromPesos(500), at());
+        $pool->releaseEvents();
+
+        $pool->dedicate("  Para Rosa,\r\ncon cariño.  ", at());
+        $pool->dedicate("Para Rosa,\ncon cariño.", at());
+
+        expect($pool->dedication())->toBe("Para Rosa,\ncon cariño.")
+            ->and(types($pool->releaseEvents()))->toBe(['CardDedicated']);
+    });
+
+    it('solo existe en el regalo y con un largo razonable', function (string $kind, string $text) {
+        $pool = $kind === 'gift'
+            ? Pool::gift('p1', 'Regalo', null, Money::fromPesos(500), at())
+            : Pool::meals('p1', 'Comedor', null, Money::fromPesos(65), at());
+
+        $pool->dedicate($text, at());
+    })->throws(DomainError::class)->with([
+        'en comidas' => ['meals', 'Hola'],
+        'vacía' => ['gift', '   '],
+        'demasiado larga' => ['gift', str_repeat('a', 601)],
+    ]);
+});

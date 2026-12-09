@@ -5,9 +5,10 @@
 ```
 app/Domain          Pool (agregado) · Slot · PaymentRequest · Money · Phone · PoolEvent      ← PHP puro
 app/Application     Casos de uso + puertos (interfaces)                                       ← solo conoce Domain
-app/Infrastructure  Db* (query builder) · Pey (HTTP real, simulador, firma) · eventos · sistema
+app/Application/Agent  Herramientas del agente (solo leen o calculan), PoolDraft, SplitCalculator, prompt
+app/Infrastructure  Db* (query builder) · Pey (HTTP real, simulador, firma) · Muse (agente, tarjeta) · Agent (guionado) · eventos
 app/Http            Controladores delgados, FormRequests (pesos → Money), middleware del organizador
-app/Console         cuadra:demo
+app/Console         cuadra:demo · cuadra:evals
 app/Providers       CuadraServiceProvider: única raíz de composición
 resources/js        Pantallas React (ADR 0007): pages/ · components/ · lib/ (lógica pura con Vitest)
 e2e/                Playwright + axe contra la app real (e2e/serve.sh: simulador + Reverb)
@@ -62,4 +63,18 @@ PageController ─▶ cuadra.blade.php (#cuadra-boot: página, bolsa, cupo, simu
 usePoolLive(poolId) ── Reverb canal bolsa.{id} ──┐
                     └─ GET /events?after=N (2 s sin WS, 15 s con WS) ─┴─▶ ingest (dedup por secuencia) ─▶ GET vista
 PaymentWaiting ── GET /api/payments/{id} cada 1.5 s ─▶ «¡Quedó!» solo con slot.status = paid
+```
+
+## Muse como agente (ADR 0008)
+
+```
+AskMuse (texto / foto reducida a 1600 px) ─▶ POST /api/agent/assist ─▶ AssistOrganizer
+   ┌──────────── ≤ 6 vueltas ────────────┐
+   │ AgentModel.respond(system, mensajes, herramientas)    Muse (tool calling + visión) │ ScriptedAgentModel
+   │   └─ tool_calls ─▶ PoolTools.run: split_bill · list_pools · pool_status · propose_pool
+   │                        propose_pool = PoolDraft (límites) + OpenPool::preview (reglas del dominio, sin guardar)
+   └─────────────────────────────────────┘
+◀─ { reply, proposal (forma de POST /api/pools), steps, source, fellBack }
+Borrador (punteado) ─▶ «Abrir esta bolsa» ─▶ POST /api/pools (el camino de siempre) · o «Ajustarla en el formulario»
+Muse falla ─▶ el guionado repite la conversación (las herramientas no escriben: es seguro)
 ```

@@ -6,7 +6,7 @@ al pagar con CoDi (API de Pey); Muse (Meta) como agente desde la iteración 3. G
 
 ## Reglas del proyecto
 
-- **Nunca `git commit` ni `git push`**: el usuario hace los commits. Al cerrar cada iteración, entrega el mensaje (Conventional Commits, en español) y cómo probar.
+- **Commits:** desde la iteración 3 el usuario pidió que Claude haga un commit por iteración, solo cuando `npm run check` y `npm run e2e` pasan, con un mensaje de una línea en Conventional Commits en español (p. ej. `feat(muse): …`) y **sin** líneas de coautoría. **Nunca `git push`.**
 - **Secretos:** `.env` en la raíz (`PEY_API_KEY`, `PEY_WEBHOOK_SECRET`, `ADMIN_TOKEN`, `MODEL_API_KEY`). No lo leas ni imprimas valores; si necesitas comprobarlo, revisa solo que la variable exista o su longitud.
 - **Dinero real:** `PEY_MODE=live` cobra de verdad (Pey no tiene sandbox). No ejecutes cobros live sin que el usuario lo pida. Para todo lo demás usa el simulador.
 - **Capas (ADR 0003):** `app/Domain` (PHP puro) ← `app/Application` (casos de uso + puertos) ← `app/Infrastructure` | `app/Http` | `app/Console`. Nada de Eloquent ni facades en Domain/Application; `tests/Unit/ArchTest.php` lo hace cumplir.
@@ -18,10 +18,11 @@ al pagar con CoDi (API de Pey); Muse (Meta) como agente desde la iteración 3. G
 - **Rutas en caché:** nada de lógica en el callback `then:` de `bootstrap/app.php` salvo registrar rutas; limitadores en `CuadraServiceProvider::boot()` (ADR 0005).
 - Composición solo en `app/Providers/CuadraServiceProvider.php`.
 - **Pantallas (ADR 0007):** `resources/js`. Lógica en `lib/` pura y con prueba (`grid.ts`, `events.ts`, `payment.ts`, `parse.ts`); las pantallas nunca suman dinero: piden la vista al servidor tras cada hecho. «¡Quedó!» solo con `slot.status = paid`. Cualquier pantalla nueva pasa axe en claro y oscuro (`e2e/accesibilidad.spec.ts`).
+- **Agente (ADR 0008):** las herramientas de `Application/Agent/PoolTools` solo leen o calculan; crear/cerrar/cobrar NUNCA es una herramienta. Toda propuesta pasa por `PoolDraft` + `OpenPool::preview` y se confirma con `POST /api/pools`. Un cambio al prompt o a las herramientas se mide con `php artisan cuadra:evals` (guionado: 100 %; Muse a mano, cuesta). Las pruebas usan el guionado o `Http::fake`, nunca Muse real.
 - **Pruebas y scheduler:** no uses `schedule:run` en pruebas (las tareas cada 5/30 s hacen que espere el resto del minuto); llama al caso de uso.
 
 ## Comandos
 
 - `composer check` (Pint + PHPStan nivel 8 + Pest) · `npm run check` (+ tsc + Vitest) · `npm run e2e` (Playwright + axe; levanta `e2e/serve.sh` en :7289 con Reverb en :7288, falla si el puerto está ocupado).
-- `composer demo` (los cinco casos con el simulador) · `composer dev` (app :7280 + cola + scheduler + Reverb :7282 + Vite :7281).
+- `php artisan cuadra:evals [--model=muse]` (evals del agente) · `composer demo` (los cinco casos con el simulador) · `composer dev` (app :7280 + cola + scheduler + Reverb :7282 + Vite :7281).
 - Pruebas puntuales: `php artisan test --compact --filter=...`.

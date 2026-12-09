@@ -26,6 +26,7 @@ const pool = (over: Partial<PoolView>): PoolView => ({
   kindLabel: '',
   title: 'Cena',
   description: null,
+  dedication: null,
   status: 'open',
   goalCents: null,
   capacity: null,

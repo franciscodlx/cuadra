@@ -29,12 +29,22 @@ return [
     // Minutos que un lugar del taller queda apartado mientras la persona paga.
     'hold_minutes' => (int) env('CUADRA_HOLD_MINUTES', 10),
 
-    // Muse (Meta Model API): el agente llega en la iteración 3.
+    // Muse (Meta Model API): el agente de quien organiza y la tarjeta colectiva (ADR 0008).
     'muse' => [
         'api_key' => env('MODEL_API_KEY'),
         'base_url' => env('MUSE_BASE_URL', 'https://api.meta.ai/v1'),
         'model' => env('MUSE_CHAT_MODEL', 'muse-spark-1.3'),
         'reasoning_effort' => env('MUSE_REASONING_EFFORT', 'low'),
+        'timeout_seconds' => (float) env('MUSE_TIMEOUT_SECONDS', 30),
+    ],
+
+    // muse: Muse propone bolsas (con herramientas y visión) y escribe la tarjeta · scripted: asistente
+    // sin red y determinista (pruebas, demo sin internet). Si Muse falla, contesta el guionado.
+    'agent' => [
+        'model' => env('AGENT_MODEL', 'scripted'),
+        'max_rounds' => (int) env('AGENT_MAX_ROUNDS', 6),
+        // Cada pedido son varias llamadas a Muse: límite por IP y minuto.
+        'rate_per_minute' => (int) env('AGENT_RATE_PER_MINUTE', 20),
     ],
 
     // A dónde se conecta el navegador para los hechos en vivo (Reverb). Detrás de un túnel, el host público.

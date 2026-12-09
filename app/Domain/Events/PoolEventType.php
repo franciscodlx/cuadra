@@ -25,4 +25,6 @@ enum PoolEventType: string
     case PoolClosed = 'PoolClosed';
     /** El mostrador sirvió una comida patrocinada. */
     case MealServed = 'MealServed';
+    /** Quien organiza confirmó la dedicatoria de la tarjeta colectiva del regalo. */
+    case CardDedicated = 'CardDedicated';
 }

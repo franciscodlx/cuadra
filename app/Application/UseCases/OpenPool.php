@@ -12,7 +12,11 @@ use App\Domain\DomainError;
 use App\Domain\Pool;
 use App\Domain\PoolKind;
 
-/** Abre una bolsa de cualquiera de los cinco casos. */
+/**
+ * Abre una bolsa de cualquiera de los cinco casos. `preview` arma la misma bolsa con las mismas
+ * reglas del dominio pero sin guardarla ni publicar hechos: así el agente comprueba su propuesta
+ * sin crear nada (ADR 0008).
+ */
 final readonly class OpenPool
 {
     public function __construct(
@@ -26,9 +30,28 @@ final readonly class OpenPool
 
     public function execute(OpenPoolCommand $c): Pool
     {
+        $pool = $this->build($c);
+        $this->uow->run(fn () => $this->pools->save($pool));
+        $this->afterCommit->dispatch($pool->releaseEvents());
+
+        return $pool;
+    }
+
+    /** @throws DomainError si la bolsa no se podría abrir */
+    public function preview(OpenPoolCommand $c): Pool
+    {
+        $pool = $this->build($c);
+        $pool->releaseEvents();
+
+        return $pool;
+    }
+
+    private function build(OpenPoolCommand $c): Pool
+    {
         $now = $this->clock->now();
         $id = $this->ids->newId();
-        $pool = match ($c->kind) {
+
+        return match ($c->kind) {
             PoolKind::Split => Pool::split(
                 $id, $c->title, $c->description,
                 $c->total ?? throw new DomainError('Falta el total de la cuenta'),
@@ -61,10 +84,5 @@ final readonly class OpenPool
             ),
             PoolKind::Meals => Pool::meals($id, $c->title, $c->description, $c->unitPrice ?? throw new DomainError('Falta el precio por comida'), $now),
         };
-
-        $this->uow->run(fn () => $this->pools->save($pool));
-        $this->afterCommit->dispatch($pool->releaseEvents());
-
-        return $pool;
     }
 }

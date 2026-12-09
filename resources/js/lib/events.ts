@@ -26,6 +26,8 @@ export function describeEvent(e: PoolEvent): string | null {
       return '¡Cuadró! La bolsa está completa.';
     case 'PoolClosed':
       return 'La bolsa se cerró.';
+    case 'CardDedicated':
+      return 'La tarjeta colectiva ya tiene dedicatoria.';
     case 'MealServed':
       return `Se sirvió una comida que invitó ${typeof p['sponsor'] === 'string' ? p['sponsor'] : 'alguien'}.`;
     default:

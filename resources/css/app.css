@@ -1078,6 +1078,232 @@ legend {
   color: var(--muted);
 }
 
+/* ── Muse: el borrador ───────────────────────────────────────────────────────────────────── */
+
+/*
+ * Lo que propone Muse se dibuja a lápiz: borde punteado, sin relleno de tinta. Solo cuando quien
+ * organiza lo confirma se vuelve una bolsa de verdad (en tinta). La diferencia se ve y se lee.
+ */
+
+.ask-muse {
+  margin-block: 1.5rem 2.5rem;
+  padding: clamp(1rem, 4vw, 1.75rem);
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-block-start-width: 6px;
+}
+
+.ask-muse h2 {
+  margin-top: 0;
+}
+
+.muse-form .row,
+.draft .row,
+.card-editor .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.muse-form .primary {
+  margin-inline-start: auto;
+}
+
+.photo-button {
+  position: relative;
+  cursor: pointer;
+}
+
+.photo-button:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.photo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-inline-size: 100%;
+}
+
+.photo-chip img {
+  inline-size: 40px;
+  block-size: 40px;
+  object-fit: cover;
+  border: 1px solid var(--rule);
+}
+
+.photo-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-inline-size: 12rem;
+}
+
+.chat {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.turn {
+  max-inline-size: 60ch;
+  padding: 0.6rem 0.85rem;
+}
+
+.turn-user {
+  justify-self: end;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+}
+
+/* Muse escribe en el margen, en tinta azul. */
+.turn-assistant {
+  border-inline-start: 3px solid var(--blue);
+}
+
+.draft {
+  margin-block-start: 1.5rem;
+  padding: clamp(1rem, 4vw, 1.5rem);
+  border: 2px dashed var(--blue);
+}
+
+.draft-tag {
+  margin: 0 0 0.25rem;
+  color: var(--blue);
+  font-weight: 700;
+  font-size: var(--step--1);
+}
+
+.draft h3 {
+  font-size: var(--step-2);
+  font-variation-settings: 'wdth' 85;
+}
+
+.draft .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.75rem;
+}
+
+.draft-rows {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  max-inline-size: 28rem;
+}
+
+.draft-rows li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.3rem;
+  border-block-end: 1px dotted var(--rule);
+}
+
+.steps {
+  margin-block-end: 1rem;
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.steps summary {
+  cursor: pointer;
+}
+
+.step-retry {
+  color: var(--held);
+}
+
+.pool-form h2:focus {
+  outline: none;
+}
+
+.pool-form h2:focus-visible {
+  outline: 3px solid var(--focus);
+}
+
+/* ── Tarjeta colectiva ───────────────────────────────────────────────────────────────────── */
+
+.card-editor textarea {
+  inline-size: 100%;
+}
+
+.card {
+  padding: clamp(1.25rem, 5vw, 3rem);
+  background: var(--surface);
+  border: 2px solid var(--ink);
+}
+
+.card h1 {
+  font-size: var(--step-4);
+}
+
+.dedication {
+  font-family: var(--display);
+  font-size: var(--step-1);
+  line-height: 1.4;
+  white-space: pre-line;
+  max-inline-size: 38ch;
+}
+
+/* Las firmas forman la cuadrícula: un cuadro por persona que aportó. */
+.signers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0;
+  margin: 2rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--rule);
+  border-inline-start: 1px solid var(--rule);
+}
+
+.signers li {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-block-size: 8rem;
+  padding: 1rem;
+  border-inline-end: 1px solid var(--rule);
+  border-block-end: 1px solid var(--rule);
+}
+
+.signers q {
+  color: var(--muted);
+}
+
+.signer {
+  font-family: var(--display);
+  font-weight: 700;
+  color: var(--blue);
+}
+
+.card + .no-print {
+  margin-block-start: 1.25rem;
+}
+
+@media print {
+  .topbar,
+  .skip-link,
+  .no-print {
+    display: none;
+  }
+
+  body {
+    background: none;
+  }
+
+  .card {
+    border: 0;
+    padding: 0;
+  }
+}
+
 @media (forced-colors: active) {
   .cell-paid {
     background: CanvasText;
@@ -1087,5 +1313,9 @@ legend {
   .cell-partial,
   .cell-served {
     border-style: dashed;
+  }
+
+  .draft {
+    border-color: CanvasText;
   }
 }

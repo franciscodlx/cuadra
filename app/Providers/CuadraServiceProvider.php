@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Application\Agent\PoolTools;
 use App\Application\Ports\Clock;
 use App\Application\Ports\EventPublisher;
 use App\Application\Ports\IdGenerator;
@@ -15,12 +16,19 @@ use App\Application\Ports\PoolRepository;
 use App\Application\Ports\ServiceHealth;
 use App\Application\Ports\UnitOfWork;
 use App\Application\Ports\WebhookInbox;
+use App\Application\UseCases\AssistOrganizer;
+use App\Application\UseCases\DraftDedication;
 use App\Application\UseCases\HandlePaymentNotification;
 use App\Application\UseCases\OpenPool;
 use App\Application\UseCases\ReconcilePayments;
 use App\Application\UseCases\RequestPayment;
 use App\Domain\PaymentRequest;
+use App\Infrastructure\Agent\ScriptedAgentModel;
+use App\Infrastructure\Agent\ScriptedCardWriter;
 use App\Infrastructure\Events\LaravelEventPublisher;
+use App\Infrastructure\Muse\MuseAgentModel;
+use App\Infrastructure\Muse\MuseCardWriter;
+use App\Infrastructure\Muse\MuseClient;
 use App\Infrastructure\Persistence\DbPaymentLedger;
 use App\Infrastructure\Persistence\DbPaymentRequestRepository;
 use App\Infrastructure\Persistence\DbPoolRepository;
@@ -85,6 +93,9 @@ final class CuadraServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RateLimiter::for('payments', fn (Request $request): array => self::payLimits($request));
+        RateLimiter::for('agent', fn (Request $request): Limit => Limit::perMinute(max(1, (int) config('cuadra.agent.rate_per_minute')))
+            ->by('agent:'.$request->ip())
+            ->response(fn () => response()->json(['error' => 'Muchos pedidos seguidos. Espera un minuto y vuelve a intentar.'], 429)));
     }
 
     public function register(): void
@@ -122,6 +133,27 @@ final class CuadraServiceProvider extends ServiceProvider
             $app->make(ServiceHealth::class),
         ));
 
+        // Agente (ADR 0008): Muse con respaldo guionado, o solo el guionado (sin red).
+        $this->app->singleton(MuseClient::class, fn (Application $app) => new MuseClient(
+            $app->make(Http::class),
+            (string) config('cuadra.muse.api_key'),
+            (string) config('cuadra.muse.base_url'),
+            (string) config('cuadra.muse.model'),
+            (string) config('cuadra.muse.reasoning_effort'),
+            (float) config('cuadra.muse.timeout_seconds'),
+        ));
+        $this->app->bind(AssistOrganizer::class, fn (Application $app) => new AssistOrganizer(
+            self::usesMuse() ? new MuseAgentModel($app->make(MuseClient::class)) : new ScriptedAgentModel,
+            new ScriptedAgentModel,
+            $app->make(PoolTools::class),
+            max(1, (int) config('cuadra.agent.max_rounds')),
+        ));
+        $this->app->bind(DraftDedication::class, fn (Application $app) => new DraftDedication(
+            $app->make(PoolRepository::class),
+            self::usesMuse() ? new MuseCardWriter($app->make(MuseClient::class)) : new ScriptedCardWriter,
+            new ScriptedCardWriter,
+        ));
+
         // Escalares de configuración para los casos de uso (binding contextual).
         $this->app->when(RequestPayment::class)->needs('$chargeTtlSeconds')->giveConfig('cuadra.pey.charge_ttl_seconds');
         $this->app->when(RequestPayment::class)->needs('$publicUrl')->giveConfig('app.url');
@@ -136,6 +168,11 @@ final class CuadraServiceProvider extends ServiceProvider
     public static function isLive(): bool
     {
         return config('cuadra.pey.mode') === 'live';
+    }
+
+    public static function usesMuse(): bool
+    {
+        return config('cuadra.agent.model') === 'muse';
     }
 
     public static function webhookSecret(): string

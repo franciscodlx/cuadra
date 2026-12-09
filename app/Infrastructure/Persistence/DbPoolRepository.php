@@ -55,6 +55,7 @@ final readonly class DbPoolRepository implements PoolRepository
             status: PoolStatus::from((string) $row->status),
             slots: $slots,
             completedAt: Time::fromDb($row->completed_at),
+            dedication: $row->dedication === null ? null : (string) $row->dedication,
         );
     }
 
@@ -72,7 +73,8 @@ final readonly class DbPoolRepository implements PoolRepository
             'hold_seconds' => $pool->holdSeconds,
             'created_at' => Time::toDb($pool->createdAt),
             'completed_at' => Time::toDb($pool->completedAt()),
-        ]], ['id'], ['status', 'completed_at']);
+            'dedication' => $pool->dedication(),
+        ]], ['id'], ['status', 'completed_at', 'dedication']);
 
         $rows = [];
         foreach ($pool->slots() as $position => $slot) {

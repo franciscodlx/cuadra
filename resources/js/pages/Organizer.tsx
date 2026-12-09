@@ -1,9 +1,12 @@
-import { type FormEvent, useCallback, useEffect, useState } from 'react';
-import { api, ApiError, links, type OpenPoolInput, type PoolEvent, type PoolKind, type PoolSummary, type PoolView, type WebhookDelivery } from '../api';
+import { type FormEvent, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { api, ApiError, links, type OpenPoolInput, type PoolEvent, type PoolKind, type PoolSummary, type PoolView, type Proposal, type WebhookDelivery } from '../api';
 import { AdminGate, useAdminSession } from '../components/AdminGate';
+import { AskMuse } from '../components/AskMuse';
+import { CardEditor } from '../components/CardEditor';
 import { Announcer } from '../components/Announcer';
 import { ErrorBanner, Layout } from '../components/Layout';
 import { SlotGrid } from '../components/SlotGrid';
+import { invoicesText, peopleText } from '../lib/draft';
 import { describeEvent } from '../lib/events';
 import { kindNames, money, slotStatusNames } from '../lib/format';
 import { usePoolLive } from '../lib/live';
@@ -124,8 +127,34 @@ function Organizer() {
 const kinds = Object.keys(kindNames) as PoolKind[];
 
 function NewPool({ onOpened }: { onOpened: (p: PoolView) => void }) {
+  const [draft, setDraft] = useState<Proposal | null>(null);
+  const [formKey, setFormKey] = useState(0);
+  const formHeading = useRef<HTMLHeadingElement>(null);
+
+  return (
+    <section aria-labelledby="new-title" className="new-pool">
+      <h1 id="new-title">Abrir una bolsa</h1>
+      <AskMuse
+        onOpened={onOpened}
+        onAdjust={(p) => {
+          setDraft(p);
+          setFormKey((k) => k + 1);
+          requestAnimationFrame(() => {
+            formHeading.current?.focus();
+            formHeading.current?.scrollIntoView({ block: 'start' });
+          });
+        }}
+      />
+      <PoolForm key={formKey} draft={draft} onOpened={onOpened} headingRef={formHeading} />
+    </section>
+  );
+}
+
+const asText = (n: number | undefined) => (n === undefined ? undefined : String(n));
+
+function PoolForm({ onOpened, draft, headingRef }: { onOpened: (p: PoolView) => void; draft: Proposal | null; headingRef: RefObject<HTMLHeadingElement | null> }) {
   const { reject } = useAdminSession();
-  const [kind, setKind] = useState<PoolKind>('split');
+  const [kind, setKind] = useState<PoolKind>(draft?.kind ?? 'split');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -163,8 +192,11 @@ function NewPool({ onOpened }: { onOpened: (p: PoolView) => void }) {
   };
 
   return (
-    <section aria-labelledby="new-title" className="new-pool">
-      <h1 id="new-title">Abrir una bolsa</h1>
+    <section aria-labelledby="form-title" className="pool-form">
+      <h2 id="form-title" ref={headingRef} tabIndex={-1}>
+        {draft ? 'Ajusta el borrador' : 'O llénala tú'}
+      </h2>
+      {draft && <p className="hint">Viene del borrador de Muse. Revisa los datos y ábrela cuando estén bien.</p>}
       <form onSubmit={(e) => void submit(e)}>
         <fieldset className="kinds">
           <legend>¿Qué vas a cobrar?</legend>
@@ -186,32 +218,32 @@ function NewPool({ onOpened }: { onOpened: (p: PoolView) => void }) {
             </label>
           ))}
         </fieldset>
-        <Field id="title" label="Nombre de la bolsa" hint="Lo ven todos y aparece en el cobro del banco." required maxLength={80} />
+        <Field id="title" label="Nombre de la bolsa" hint="Lo ven todos y aparece en el cobro del banco." required maxLength={80} defaultValue={draft?.title} />
         <div className="field">
           <label htmlFor="description">Descripción (opcional)</label>
-          <textarea id="description" name="description" rows={2} maxLength={500} />
+          <textarea id="description" name="description" rows={2} maxLength={500} defaultValue={draft?.description} />
         </div>
         {kind === 'split' && (
           <>
-            <Field id="total" label="Total de la cuenta (pesos)" type="number" min={1} step="0.01" required />
+            <Field id="total" label="Total de la cuenta (pesos)" type="number" min={1} step="0.01" required defaultValue={asText(draft?.total)} />
             <div className="field">
               <label htmlFor="people">Personas, una por renglón</label>
               <span id="people-hint" className="hint">
                 Escribe solo el nombre para repartir en partes iguales, o «Ana: 350» para una parte fija. Entre 2 y 50.
               </span>
-              <textarea id="people" name="people" rows={5} required aria-describedby="people-hint" data-error="people-error" />
+              <textarea id="people" name="people" rows={5} required aria-describedby="people-hint" data-error="people-error" defaultValue={draft?.people ? peopleText(draft.people) : undefined} />
               <span id="people-error" className="error-msg">
                 Escribe al menos dos personas.
               </span>
             </div>
           </>
         )}
-        {kind === 'gift' && <Field id="goal" label="Meta (pesos)" type="number" min={1} step="0.01" required />}
+        {kind === 'gift' && <Field id="goal" label="Meta (pesos)" type="number" min={1} step="0.01" required defaultValue={asText(draft?.goal)} />}
         {kind === 'workshop' && (
           <>
-            <Field id="seats" label="Lugares" type="number" min={1} max={200} required />
-            <Field id="price" label="Precio por lugar (pesos)" type="number" min={1} step="0.01" required />
-            <Field id="holdMinutes" label="Minutos que se aparta un lugar mientras pagan" type="number" min={1} max={60} defaultValue="10" />
+            <Field id="seats" label="Lugares" type="number" min={1} max={200} required defaultValue={asText(draft?.seats)} />
+            <Field id="price" label="Precio por lugar (pesos)" type="number" min={1} step="0.01" required defaultValue={asText(draft?.price)} />
+            <Field id="holdMinutes" label="Minutos que se aparta un lugar mientras pagan" type="number" min={1} max={60} defaultValue={asText(draft?.holdMinutes) ?? '10'} />
           </>
         )}
         {kind === 'invoices' && (
@@ -220,13 +252,13 @@ function NewPool({ onOpened }: { onOpened: (p: PoolView) => void }) {
             <span id="invoices-hint" className="hint">
               Folio, cliente y monto: «F-101, Ferretería López, 1500». Puedes pegar desde una hoja de cálculo.
             </span>
-            <textarea id="invoices" name="invoices" rows={5} required aria-describedby="invoices-hint" data-error="invoices-error" />
+            <textarea id="invoices" name="invoices" rows={5} required aria-describedby="invoices-hint" data-error="invoices-error" defaultValue={draft?.invoices ? invoicesText(draft.invoices) : undefined} />
             <span id="invoices-error" className="error-msg">
               Escribe al menos una factura.
             </span>
           </div>
         )}
-        {kind === 'meals' && <Field id="price" label="Precio de una comida (pesos)" type="number" min={1} step="0.01" required />}
+        {kind === 'meals' && <Field id="price" label="Precio de una comida (pesos)" type="number" min={1} step="0.01" required defaultValue={asText(draft?.price)} />}
         {error && <ErrorBanner>{error}</ErrorBanner>}
         <button className="primary" type="submit" disabled={busy}>
           {busy ? 'Abriendo…' : 'Abrir la bolsa'}
@@ -252,7 +284,7 @@ function Field({
   max?: number;
   step?: string;
   maxLength?: number;
-  defaultValue?: string;
+  defaultValue?: string | undefined;
 }) {
   return (
     <div className="field">
@@ -358,6 +390,13 @@ function PoolPanel({ poolId, onChanged }: { poolId: string; onChanged: () => voi
               </a>
             </li>
           )}
+          {pool.kind === 'gift' && (
+            <li>
+              <a href={links.card(pool.id)} target="_blank" rel="noopener">
+                Tarjeta colectiva
+              </a>
+            </li>
+          )}
         </ul>
         <ConnectionNote connection={connection} />
       </header>
@@ -444,6 +483,8 @@ function PoolPanel({ poolId, onChanged }: { poolId: string; onChanged: () => voi
       {pool.kind === 'invoices' && pool.status !== 'closed' && (
         <AddInvoice poolId={pool.id} onAdded={(folio) => void act(async () => undefined, `Factura ${folio} agregada.`)} />
       )}
+
+      {pool.kind === 'gift' && <CardEditor pool={pool} onSaved={() => void refresh()} />}
 
       <section aria-labelledby="actions-title" className="actions">
         <h2 id="actions-title">Acciones</h2>

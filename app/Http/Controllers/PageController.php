@@ -43,6 +43,11 @@ final class PageController
         return $this->page('counter', $poolId);
     }
 
+    public function card(string $poolId): View
+    {
+        return $this->page('card', $poolId);
+    }
+
     private function page(string $page, ?string $poolId = null, ?string $slotId = null): View
     {
         return view('cuadra', ['boot' => [
@@ -52,6 +57,7 @@ final class PageController
             'simulator' => ! CuadraServiceProvider::isLive(),
             'holdMinutes' => (int) config('cuadra.hold_minutes'),
             'realtime' => self::realtime(),
+            'agent' => CuadraServiceProvider::usesMuse() ? 'muse' : 'scripted',
         ]]);
     }
 

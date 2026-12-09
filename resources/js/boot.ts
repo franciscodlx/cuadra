@@ -6,7 +6,7 @@ export interface Realtime {
   scheme: 'http' | 'https';
 }
 
-export type PageName = 'home' | 'organizer' | 'pool' | 'table' | 'counter';
+export type PageName = 'home' | 'organizer' | 'pool' | 'table' | 'counter' | 'card';
 
 export interface Boot {
   page: PageName;
@@ -15,9 +15,11 @@ export interface Boot {
   simulator: boolean;
   holdMinutes: number;
   realtime: Realtime | null;
+  /** muse: el agente usa Muse (lee fotos) · scripted: asistente sin red. */
+  agent: 'muse' | 'scripted';
 }
 
-const fallback: Boot = { page: 'home', poolId: null, slotId: null, simulator: false, holdMinutes: 10, realtime: null };
+const fallback: Boot = { page: 'home', poolId: null, slotId: null, simulator: false, holdMinutes: 10, realtime: null, agent: 'scripted' };
 
 function read(): Boot {
   const el = typeof document === 'undefined' ? null : document.getElementById('cuadra-boot');

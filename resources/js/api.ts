@@ -46,6 +46,8 @@ export interface PoolView {
   slots: SlotView[];
   createdAt: string;
   completedAt: string | null;
+  /** Dedicatoria de la tarjeta colectiva (solo regalo). */
+  dedication: string | null;
   lastSequence: number;
 }
 
@@ -122,6 +124,30 @@ export interface OpenPoolInput {
   holdMinutes?: number;
   people?: { name: string; amount?: number }[];
   invoices?: { folio: string; customer?: string; amount: number }[];
+}
+
+/** Propuesta del agente: la forma de POST /api/pools, más la vista previa de los cupos. */
+export interface Proposal extends OpenPoolInput {
+  preview?: { name: string; amount: number }[];
+}
+
+export interface AgentTurn {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+export interface AgentResult {
+  reply: string;
+  proposal: Proposal | null;
+  steps: { tool: string; ok: boolean; summary: string }[];
+  source: 'muse' | 'scripted';
+  fellBack: boolean;
+}
+
+export interface AssistInput {
+  text?: string;
+  photo?: string;
+  history?: AgentTurn[];
 }
 
 export class ApiError extends Error {
@@ -203,6 +229,10 @@ export const api = {
       {},
       true,
     ),
+  assist: (input: AssistInput) => call<AgentResult>('POST', '/agent/assist', input, true),
+  draftDedication: (poolId: string) =>
+    call<{ text: string; source: 'muse' | 'scripted'; fellBack: boolean }>('POST', `/pools/${id(poolId)}/dedication/draft`, {}, true),
+  dedicate: (poolId: string, text: string) => call<{ dedication: string }>('PUT', `/pools/${id(poolId)}/dedication`, { text }, true),
   reconcile: () => call<Record<string, number>>('POST', '/operator/reconcile', {}, true),
   webhooks: (poolId?: string) =>
     call<{ deliveries: WebhookDelivery[] }>(
@@ -226,5 +256,6 @@ export const links = {
   slot: (poolId: string, slotId: string) => `/b/${id(poolId)}/c/${id(slotId)}`,
   table: (poolId: string) => `/mesa/${id(poolId)}`,
   counter: (poolId: string) => `/mostrador/${id(poolId)}`,
+  card: (poolId: string) => `/b/${id(poolId)}/tarjeta`,
   organizer: (poolId: string) => `/organizar?bolsa=${id(poolId)}`,
 };

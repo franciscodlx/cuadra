@@ -41,6 +41,8 @@ final class Pool
         private PoolStatus $status = PoolStatus::Open,
         private array $slots = [],
         private ?\DateTimeImmutable $completedAt = null,
+        /** Dedicatoria de la tarjeta colectiva del regalo (17), confirmada por quien organiza. */
+        private ?string $dedication = null,
     ) {
         $title = trim($title);
         if ($title === '' || mb_strlen($title) > 80) {
@@ -331,6 +333,26 @@ final class Pool
         throw new DomainError('No hay comidas patrocinadas disponibles en este momento');
     }
 
+    public const int MAX_DEDICATION = 600;
+
+    /**
+     * 17. Dedicatoria de la tarjeta colectiva. La puede proponer Muse, pero solo entra a la bolsa
+     * cuando quien organiza la confirma (ADR 0008). Se puede reescribir mientras la bolsa exista.
+     */
+    public function dedicate(string $text, \DateTimeImmutable $now): void
+    {
+        $this->require(PoolKind::Gift);
+        $text = trim(str_replace("\r\n", "\n", $text));
+        if ($text === '' || mb_strlen($text) > self::MAX_DEDICATION) {
+            throw new DomainError('La dedicatoria debe tener entre 1 y '.self::MAX_DEDICATION.' caracteres');
+        }
+        if ($text === $this->dedication) {
+            return;
+        }
+        $this->dedication = $text;
+        $this->record(PoolEventType::CardDedicated, ['dedication' => $text], $now);
+    }
+
     public function close(\DateTimeImmutable $now): void
     {
         if ($this->status === PoolStatus::Closed) {
@@ -350,6 +372,11 @@ final class Pool
     public function completedAt(): ?\DateTimeImmutable
     {
         return $this->completedAt;
+    }
+
+    public function dedication(): ?string
+    {
+        return $this->dedication;
     }
 
     /** @return list<Slot> */

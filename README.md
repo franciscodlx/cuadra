@@ -94,6 +94,9 @@ curl -s localhost:7280/api/payments/<paymentRequestId>        # slot.status = pa
 | `POST` | `/api/pools/{id}/close` | organizador | Cierra la bolsa (los pagos ya hechos se siguen registrando) |
 | `POST` | `/api/pools/{id}/invoices` | organizador | Agrega una factura con su referencia |
 | `POST` | `/api/pools/{id}/meals/serve` | organizador (mostrador) | Sirve una comida patrocinada ya pagada |
+| `POST` | `/api/agent/assist` | organizador | Muse: `{"text", "photo"?: "data:image/...", "history"?}` → respuesta + **propuesta** (forma de `POST /api/pools`) + pasos. No crea nada |
+| `POST` | `/api/pools/{id}/dedication/draft` | organizador | Muse propone la dedicatoria de la tarjeta (regalo) con los mensajes ya pagados. No la guarda |
+| `PUT` | `/api/pools/{id}/dedication` | organizador | Guarda la dedicatoria confirmada (`{"text"}`) |
 | `POST` | `/api/operator/reconcile` | organizador | «Conciliar ahora» contra Pey |
 | `GET` | `/api/operator/webhooks` | organizador | Avisos del banco: resultado y repeticiones |
 | `GET` | `/api/operator/health` | organizador | Modo (simulador/live) y último estado de Pey (p. ej. CoDi sin activar) |
@@ -108,15 +111,20 @@ npm run check       # lo anterior + tsc + Vitest
 npm run e2e         # Playwright: app real + Reverb + simulador (escritorio y celular), axe WCAG 2.2 AA
 ```
 
-- **117 pruebas** Pest: dominio de los cinco casos (reparto al centavo, metas, cupo del taller, abonos, comidas),
+- **171 pruebas** Pest: dominio de los cinco casos (reparto al centavo, metas, cupo del taller, abonos, comidas),
   firma Standard Webhooks con el vector oficial, contrato de Pey (`Http::fake`), flujo webhook → cupo, duplicados por
   `webhook-id` y por `transactionId`, Pey sin confirmar (503), metadata alterada, aviso perdido + conciliación,
-  pago tardío sin lugar, privacidad de la cobranza, límites, pantallas + CSP, y **reglas de arquitectura**.
-- **18 pruebas** Vitest: la cuadrícula de cada caso, avisos en palabras, resultado de un cobro, listas pegadas
-  (personas y facturas), formatos.
-- **32 E2E** Playwright (escritorio + Pixel 7): los cinco casos de punta a punta en el navegador, apartado del taller y
+  pago tardío sin lugar, privacidad de la cobranza, límites, pantallas + CSP, **el agente** (contrato de Muse con
+  herramientas y foto, autocorrección, rondas acotadas, respaldo sin red, nada se crea), tarjeta colectiva, **evals** y
+  **reglas de arquitectura**.
+- **22 pruebas** Vitest: la cuadrícula de cada caso, avisos en palabras, resultado de un cobro, listas pegadas
+  (personas y facturas), borrador del agente, reducción de la foto, formatos.
+- **46 E2E** Playwright (escritorio + Pixel 7): los cinco casos de punta a punta en el navegador, apartado del taller y
   «sin lugares», mesa en vivo por Reverb, mostrador, liga personal de factura con abono, teclado, CSP, token inválido,
-  y **axe sin violaciones** en claro y oscuro.
+  Muse (borrador → abrir, preguntas, ajustar en el formulario, foto del ticket), tarjeta colectiva, y **axe sin
+  violaciones** en claro y oscuro.
+- **Evals del agente** (`evals/agent.json`, 14 casos, sin LLM-juez): `php artisan cuadra:evals` (guionado, gate al
+  100 % dentro de Pest) · `php artisan cuadra:evals --model=muse --min=0.85` (Muse real: cuesta).
 - Husky: `commit-msg` → commitlint (Conventional Commits en español) · `pre-commit` → lint-staged (Pint) + `npm run check`.
 
 ## Arquitectura
@@ -133,7 +141,7 @@ Laravel 13 + PHP 8.4 con arquitectura limpia: [`docs/ARCHITECTURE.md`](docs/ARCH
    «por devolver», avisos del banco por bolsa), la bolsa en el celular (`/b/{id}`: elige tu parte, paga con
    notificación, QR o tarjeta, «¡Quedó!» solo con el cupo confirmado), pantalla de mesa con QR y cuadrícula en vivo,
    mostrador de comidas. Reverb + bitácora + sondeo de respaldo, CSP. Vitest + Playwright + axe (WCAG 2.2 AA). ADR 0007.
-3. **Muse como agente** — el organizador describe la bolsa en lenguaje natural o le toma **foto al ticket** (visión) y
+3. ✅ **Muse como agente** — el organizador describe la bolsa en lenguaje natural o le toma **foto al ticket** (visión) y
    Muse, con **herramientas** (tool calling) que llaman a los mismos casos de uso, propone la bolsa; nada se crea ni se
    cobra sin confirmación humana. Tarjeta colectiva del regalo con los mensajes. Evals deterministas.
 4. **Infra** — imagen FrankenPHP, despliegue en el homelab nitro-lab (`cuadra.franciscodlx.dev`, túnel de Cloudflare),

@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
-import { api, ApiError, type Channel, type PayInput, type PaymentTicket, type PoolEvent, type PoolView, type SlotLink } from '../api';
+import { api, ApiError, links, type Channel, type PayInput, type PaymentTicket, type PoolEvent, type PoolView, type SlotLink } from '../api';
 import { Announcer } from '../components/Announcer';
 import { ErrorBanner, Layout } from '../components/Layout';
 import { ChannelFields, PaymentWaiting, pendingPayment, phoneFrom } from '../components/PayFlow';
@@ -333,6 +333,11 @@ function PublicList({ pool }: { pool: PoolView }) {
     return (
       <section className="messages" aria-labelledby="msgs-title">
         <h2 id="msgs-title">{pool.kind === 'gift' ? 'Quién ya aportó' : 'Quién invita'}</h2>
+        {pool.kind === 'gift' && pool.dedication && (
+          <p>
+            <a href={links.card(pool.id)}>Ver la tarjeta colectiva</a>
+          </p>
+        )}
         <ul>
           {pool.slots.map((s) => (
             <li key={s.id}>
