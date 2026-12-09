@@ -27,6 +27,7 @@ final readonly class DbPaymentLedger implements PaymentLedger
             'channel' => $entry->channel->value,
             'paid_at' => Time::toDb($entry->paidAt),
             'recorded_at' => Time::toDb($this->clock->now()),
+            'source' => $entry->source,
         ]);
 
         return $inserted === 1;
@@ -40,12 +41,13 @@ final readonly class DbPaymentLedger implements PaymentLedger
             ->get()
             ->map(fn (\stdClass $row): LedgerEntry => new LedgerEntry(
                 transactionId: (string) $row->transaction_id,
-                paymentRequestId: (string) $row->payment_request_id,
+                paymentRequestId: $row->payment_request_id === null ? null : (string) $row->payment_request_id,
                 poolId: (string) $row->pool_id,
                 slotId: (string) $row->slot_id,
                 amount: Money::cents((int) $row->amount_cents),
                 channel: PaymentChannel::from((string) $row->channel),
                 paidAt: Time::required($row->paid_at),
+                source: (string) $row->source,
             ))->all());
     }
 }

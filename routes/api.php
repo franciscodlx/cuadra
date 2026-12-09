@@ -4,6 +4,7 @@ use App\Http\Controllers\AgentController;
 use App\Http\Controllers\OperatorController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PoolController;
+use App\Http\Controllers\ReconciliationController;
 use App\Http\Controllers\SimulatorController;
 use App\Http\Middleware\RequireAdminToken;
 use Illuminate\Support\Facades\Route;
@@ -27,6 +28,18 @@ Route::post('/simulator/payments', [SimulatorController::class, 'pay'])
     ->name('simulator.pay');
 
 Route::middleware(RequireAdminToken::class)->group(function () use ($id): void {
+    // Conciliación inteligente (ADR 0010).
+    Route::get('/strays', [ReconciliationController::class, 'strays'])->name('strays.index');
+    Route::post('/strays/{strayId}/suggest', [ReconciliationController::class, 'suggest'])->where('strayId', $id)->middleware('throttle:agent')->name('strays.suggest');
+    Route::post('/strays/{strayId}/assign', [ReconciliationController::class, 'assign'])->where('strayId', $id)->name('strays.assign');
+    Route::post('/strays/{strayId}/dismiss', [ReconciliationController::class, 'dismiss'])->where('strayId', $id)->name('strays.dismiss');
+    Route::post('/invoices/parse', [ReconciliationController::class, 'parseInvoices'])->name('invoices.parse');
+    Route::post('/pools/{poolId}/invoices/import', [ReconciliationController::class, 'importInvoices'])->where('poolId', $id)->name('pools.invoices.import');
+    Route::post('/pools/{poolId}/slots/{slotId}/refund', [ReconciliationController::class, 'settleRefund'])->where(['poolId' => $id, 'slotId' => $id])->name('pools.refund');
+    Route::get('/pools/{poolId}/report', [ReconciliationController::class, 'report'])->where('poolId', $id)->name('pools.report');
+    Route::get('/pools/{poolId}/report.csv', [ReconciliationController::class, 'reportCsv'])->where('poolId', $id)->name('pools.report.csv');
+    Route::post('/simulator/deposits', [SimulatorController::class, 'deposit'])->name('simulator.deposit');
+
     Route::get('/pools', [PoolController::class, 'index'])->name('pools.index');
     Route::post('/pools', [PoolController::class, 'store'])->name('pools.store');
     Route::get('/pools/{poolId}/admin', [PoolController::class, 'organizer'])->where('poolId', $id)->name('pools.organizer');

@@ -1,6 +1,7 @@
 <?php
 
 use App\Application\Ports\PaymentRequestRepository;
+use App\Domain\Money;
 use App\Infrastructure\Pey\PeySimulator;
 use App\Infrastructure\Pey\WebhookDelivery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -98,4 +99,17 @@ function payAndSettle(string $poolId, array $body = [], int $deliveries = 1, ?fl
 function slotNamed(string $poolId, string $label): array
 {
     return collect(poolView($poolId, organizer: true)['slots'])->firstWhere('label', $label);
+}
+
+/**
+ * Alguien paga con un QR que Cuadra no emitió (sin metadata): el aviso llega sin cobro que lo identifique.
+ *
+ * @return array{transactionId: string, statuses: list<int>}
+ */
+function strayPays(float $amount, ?string $concept = null, ?string $numRef = null, int $deliveries = 1): array
+{
+    $sim = simulator();
+    $ref = $sim->issueForeignQr(Money::fromPesos($amount), $concept, $numRef);
+
+    return $sim->pay($ref, null, $deliveries);
 }

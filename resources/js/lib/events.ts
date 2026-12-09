@@ -26,6 +26,8 @@ export function describeEvent(e: PoolEvent): string | null {
       return '¡Cuadró! La bolsa está completa.';
     case 'PoolClosed':
       return 'La bolsa se cerró.';
+    case 'RefundSettled':
+      return `Se devolvió ${money(cents('amountCents'))} a ${label}.`;
     case 'CardDedicated':
       return 'La tarjeta colectiva ya tiene dedicatoria.';
     case 'MealServed':

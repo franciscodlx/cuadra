@@ -3,6 +3,9 @@ import { api, ApiError, links, type OpenPoolInput, type PoolEvent, type PoolKind
 import { AdminGate, useAdminSession } from '../components/AdminGate';
 import { AskMuse } from '../components/AskMuse';
 import { CardEditor } from '../components/CardEditor';
+import { ClosingReport } from '../components/ClosingReport';
+import { InvoiceImport } from '../components/InvoiceImport';
+import { StrayPayments } from '../components/StrayPayments';
 import { Announcer } from '../components/Announcer';
 import { ErrorBanner, Layout } from '../components/Layout';
 import { SlotGrid } from '../components/SlotGrid';
@@ -13,12 +16,19 @@ import { usePoolLive } from '../lib/live';
 import { parseInvoices, parsePeople } from '../lib/parse';
 import { useNow } from '../lib/use-now';
 
-const selectedFromUrl = () => new URLSearchParams(location.search).get('bolsa');
+/** Qué se ve a la derecha: una bolsa, «Abrir una bolsa» (null) o «Pagos por revisar». */
+const STRAYS = 'pagos';
+const selectedFromUrl = () => {
+  const q = new URLSearchParams(location.search);
+  return q.get('vista') === STRAYS ? STRAYS : q.get('bolsa');
+};
 
 function select(id: string | null) {
   const url = new URL(location.href);
-  if (id) url.searchParams.set('bolsa', id);
-  else url.searchParams.delete('bolsa');
+  url.searchParams.delete('bolsa');
+  url.searchParams.delete('vista');
+  if (id === STRAYS) url.searchParams.set('vista', STRAYS);
+  else if (id) url.searchParams.set('bolsa', id);
   history.pushState(null, '', url);
 }
 
@@ -35,6 +45,7 @@ function Organizer() {
   const [selected, setSelected] = useState<string | null>(selectedFromUrl);
   const [pools, setPools] = useState<PoolSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [strayCount, setStrayCount] = useState<number | null>(null);
 
   const onApiError = useCallback(
     (e: unknown) => {
@@ -52,6 +63,23 @@ function Organizer() {
       })
       .catch(onApiError);
   }, [onApiError]);
+
+  // El contador de «Pagos por revisar» se mantiene al día aunque estés viendo una bolsa.
+  useEffect(() => {
+    const count = () => {
+      api
+        .strays()
+        .then((r) => {
+          setStrayCount(r.pending.length);
+        })
+        .catch(() => undefined);
+    };
+    count();
+    const timer = setInterval(count, 10000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     load();
@@ -77,6 +105,20 @@ function Organizer() {
           <button type="button" className="primary" onClick={() => { go(null); }} aria-current={selected === null ? 'page' : undefined}>
             Abrir una bolsa
           </button>
+          <a
+            href="/organizar?vista=pagos"
+            className={`stray-link${strayCount ? ' has-pending' : ''}`}
+            aria-current={selected === STRAYS ? 'page' : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              go(STRAYS);
+            }}
+          >
+            Pagos por revisar
+            <span className="count" data-testid="stray-count">
+              {strayCount ? <> {strayCount}<span className="visually-hidden"> pendientes</span></> : <span className="visually-hidden"> (ninguno)</span>}
+            </span>
+          </a>
           {pools === null ? (
             <p role="status">Cargando…</p>
           ) : pools.length === 0 ? (
@@ -106,7 +148,9 @@ function Organizer() {
         </nav>
         <div className="organizer-main">
           {error && <ErrorBanner>{error}</ErrorBanner>}
-          {selected ? (
+          {selected === STRAYS ? (
+            <StrayPayments onChanged={setStrayCount} />
+          ) : selected ? (
             <PoolPanel key={selected} poolId={selected} onChanged={load} />
           ) : (
             <NewPool
@@ -157,6 +201,7 @@ function PoolForm({ onOpened, draft, headingRef }: { onOpened: (p: PoolView) => 
   const [kind, setKind] = useState<PoolKind>(draft?.kind ?? 'split');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const invoicesRef = useRef<HTMLTextAreaElement>(null);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -252,11 +297,31 @@ function PoolForm({ onOpened, draft, headingRef }: { onOpened: (p: PoolView) => 
             <span id="invoices-hint" className="hint">
               Folio, cliente y monto: «F-101, Ferretería López, 1500». Puedes pegar desde una hoja de cálculo.
             </span>
-            <textarea id="invoices" name="invoices" rows={5} required aria-describedby="invoices-hint" data-error="invoices-error" defaultValue={draft?.invoices ? invoicesText(draft.invoices) : undefined} />
+            <textarea
+              id="invoices"
+              ref={invoicesRef}
+              name="invoices"
+              rows={5}
+              required
+              aria-describedby="invoices-hint"
+              data-error="invoices-error"
+              defaultValue={draft?.invoices ? invoicesText(draft.invoices) : undefined}
+            />
             <span id="invoices-error" className="error-msg">
               Escribe al menos una factura.
             </span>
           </div>
+        )}
+        {kind === 'invoices' && (
+          <InvoiceImport
+            action={(n) => (n === 1 ? 'Usar esta factura' : `Usar estas ${n} facturas`)}
+            onConfirm={(rows) => {
+              const area = invoicesRef.current;
+              if (!area) return;
+              area.value = invoicesText(rows.map((r) => ({ folio: r.folio, amount: r.amount, ...(r.customer ? { customer: r.customer } : {}) })));
+              area.focus();
+            }}
+          />
         )}
         {kind === 'meals' && <Field id="price" label="Precio de una comida (pesos)" type="number" min={1} step="0.01" required defaultValue={asText(draft?.price)} />}
         {error && <ErrorBanner>{error}</ErrorBanner>}
@@ -362,7 +427,8 @@ function PoolPanel({ poolId, onChanged }: { poolId: string; onChanged: () => voi
 
   if (!pool) return error ? <ErrorBanner>{error}</ErrorBanner> : <p role="status">Cargando la bolsa…</p>;
 
-  const refunds = pool.slots.filter((s) => s.status === 'overflow' || s.paidCents > s.dueCents);
+  const refunds = pool.slots.filter((s) => s.refundCents > 0 && s.refundedAt === null);
+  const refunded = pool.slots.filter((s) => s.refundCents > 0 && s.refundedAt !== null);
   const personal = pool.kind === 'split' || pool.kind === 'invoices';
 
   return (
@@ -421,15 +487,32 @@ function PoolPanel({ poolId, onChanged }: { poolId: string; onChanged: () => voi
       {refunds.length > 0 && (
         <section className="refunds" aria-labelledby="refunds-title">
           <h2 id="refunds-title">Por devolver</h2>
-          <p className="hint">Pagos confirmados que no tienen lugar o que excedieron lo que se debía. Devuélvelos desde tu banca.</p>
-          <ul>
+          <p className="hint">Pagos confirmados que no tienen lugar o que excedieron lo que se debía. Devuélvelos desde tu banca y márcalos aquí.</p>
+          <ul className="refund-list">
             {refunds.map((s) => (
               <li key={s.id}>
-                <strong>{s.label}</strong> · {money(s.status === 'overflow' ? s.paidCents : s.paidCents - s.dueCents)} · referencia {s.reference}
+                <span>
+                  <strong>{s.label}</strong> · {money(s.refundCents)} · referencia {s.reference}
+                </span>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    if (confirm(`¿Ya le devolviste ${money(s.refundCents)} a ${s.label}? Cuadra no mueve ese dinero: solo lo registra.`))
+                      void act(() => api.settleRefund(pool.id, s.id), `Registrado: le devolviste ${money(s.refundCents)} a ${s.label}.`);
+                  }}
+                >
+                  Ya le devolví a {s.label}
+                </button>
               </li>
             ))}
           </ul>
         </section>
+      )}
+      {refunded.length > 0 && (
+        <p className="hint" data-testid="refunded">
+          Devuelto: {refunded.map((s) => `${s.label} (${money(s.refundCents)})`).join(', ')}.
+        </p>
       )}
 
       <section aria-labelledby="slots-title">
@@ -483,6 +566,20 @@ function PoolPanel({ poolId, onChanged }: { poolId: string; onChanged: () => voi
       {pool.kind === 'invoices' && pool.status !== 'closed' && (
         <AddInvoice poolId={pool.id} onAdded={(folio) => void act(async () => undefined, `Factura ${folio} agregada.`)} />
       )}
+      {pool.kind === 'invoices' && pool.status !== 'closed' && (
+        <InvoiceImport
+          action={(n) => (n === 1 ? 'Agregar 1 factura' : `Agregar ${n} facturas`)}
+          onConfirm={async (rows) => {
+            const r = await api.importInvoices(pool.id, rows);
+            await act(
+              async () => undefined,
+              `${r.added.length === 1 ? 'Se agregó 1 factura' : `Se agregaron ${r.added.length} facturas`}${r.skipped.length ? `; ${r.skipped.length} ya estaban (${r.skipped.join(', ')})` : ''}.`,
+            );
+          }}
+        />
+      )}
+
+      <ClosingReport poolId={pool.id} version={pool.lastSequence} />
 
       {pool.kind === 'gift' && <CardEditor pool={pool} onSaved={() => void refresh()} />}
 
@@ -528,7 +625,14 @@ function PoolPanel({ poolId, onChanged }: { poolId: string; onChanged: () => voi
 }
 
 const outcomeName = (o: string) =>
-  ({ applied: 'aplicado', duplicate: 'ya aplicado', ignored: 'ignorado', unmatched: 'sin cobro que coincida', unconfirmed: 'Pey aún no lo confirma; se reintenta' })[o] ?? o;
+  ({
+    applied: 'aplicado',
+    duplicate: 'ya aplicado',
+    ignored: 'ignorado',
+    unmatched: 'sin cobro que coincida',
+    stray: 'sin dueño: está en «Pagos por revisar»',
+    unconfirmed: 'Pey aún no lo confirma; se reintenta',
+  })[o] ?? o;
 
 function ConnectionNote({ connection }: { connection: string }) {
   return (

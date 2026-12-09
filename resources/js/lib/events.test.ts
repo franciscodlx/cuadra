@@ -18,6 +18,7 @@ describe('describeEvent', () => {
     );
     expect(describeEvent(ev('PaymentReceived', { label: 'Caro', status: 'paid' }))).toBeNull();
     expect(describeEvent(ev('SlotOpened', { label: 'Dani' }))).toBeNull();
+    expect(describeEvent(ev('RefundSettled', { label: 'Tere', amountCents: 35000 }))).toBe('Se devolvió $350 a Tere.');
   });
 
   it('dice qué hacer cuando hay que devolver', () => {

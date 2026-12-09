@@ -333,6 +333,22 @@ final class Pool
         throw new DomainError('No hay comidas patrocinadas disponibles en este momento');
     }
 
+    /**
+     * Quien organiza devolvió (desde su banca) lo que sobraba de un cupo: el pago sin lugar del taller o
+     * lo que alguien pagó de más. Cuadra no mueve ese dinero; registra que ya se resolvió (ADR 0010).
+     */
+    public function settleRefund(string $slotId, \DateTimeImmutable $now): void
+    {
+        $slot = $this->slot($slotId);
+        $amount = $slot->refundDue();
+        $slot->settleRefund($now);
+        $this->record(PoolEventType::RefundSettled, [
+            'slotId' => $slot->id,
+            'label' => $slot->label,
+            'amountCents' => $amount->cents,
+        ], $now);
+    }
+
     public const int MAX_DEDICATION = 600;
 
     /**

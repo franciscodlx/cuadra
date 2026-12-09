@@ -79,6 +79,19 @@ Borrador (punteado) ─▶ «Abrir esta bolsa» ─▶ POST /api/pools (el camin
 Muse falla ─▶ el guionado repite la conversación (las herramientas no escriben: es seguro)
 ```
 
+## Conciliación inteligente (ADR 0010)
+
+```
+Aviso confirmado ─▶ HandlePaymentNotification ─ casa con un cobro ─▶ PaymentApplier (libro por transactionId)
+                                              └ no casa ─▶ StrayPaymentRouter
+                                                    ├─ referencia única, sin exceder, sin metadata alterada ─▶ PaymentApplier (source=referencia)
+                                                    └─ si no ─▶ StrayPayment pendiente («Pagos por revisar»)
+Pagos por revisar ─▶ RuleMatcher (reglas, sin costo) · SuggestStrayMatch ─▶ PaymentMatcher (Muse: elige alias c1…c12 de cupos reales)
+                 ─▶ quien organiza: «Asignar» ─▶ ResolveStrayPayment ─▶ PaymentApplier (source=a mano) · o «Descartar» con nota
+CSV ─▶ InvoiceCsv (vista previa, no escribe) ─▶ ImportInvoices (una transacción, salta repetidos)
+GetClosingReport: Σ libro de cargos = Σ pagado en cupos · por devolver / devuelto (Pool::settleRefund) ─▶ JSON o CSV
+```
+
 ## Despliegue (ADR 0009)
 
 ```

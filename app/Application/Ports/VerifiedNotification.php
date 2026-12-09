@@ -21,6 +21,10 @@ final readonly class VerifiedNotification
         public ?Money $amount = null,
         public ?\DateTimeImmutable $paidAt = null,
         public array $externalMetadata = [],
+        /** Referencia numérica, concepto y clave de rastreo tal como los trae el banco (ADR 0010). */
+        public ?string $numRef = null,
+        public ?string $concept = null,
+        public ?string $trackingKey = null,
     ) {}
 
     /** @param array<string, string> $externalMetadata */
@@ -33,8 +37,11 @@ final readonly class VerifiedNotification
         Money $amount,
         \DateTimeImmutable $paidAt,
         array $externalMetadata,
+        ?string $numRef = null,
+        ?string $concept = null,
+        ?string $trackingKey = null,
     ): self {
-        return new self($deliveryId, $eventType, true, $channel, $transactionId, $codiQrId, $amount, $paidAt, $externalMetadata);
+        return new self($deliveryId, $eventType, true, $channel, $transactionId, $codiQrId, $amount, $paidAt, $externalMetadata, $numRef, $concept, $trackingKey);
     }
 
     public static function other(string $deliveryId, string $eventType): self

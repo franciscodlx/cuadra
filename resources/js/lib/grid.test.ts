@@ -17,6 +17,8 @@ const slot = (over: Partial<SlotView>): SlotView => ({
   heldUntil: null,
   paidAt: null,
   mealsAvailable: 0,
+  refundCents: 0,
+  refundedAt: null,
   ...over,
 });
 

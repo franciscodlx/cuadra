@@ -169,6 +169,18 @@ final readonly class PeySimulator implements PaymentGateway
         ]);
     }
 
+    /**
+     * Un QR que Cuadra no emitió (uno viejo, impreso en la factura) y sin metadata: al pagarlo, el aviso
+     * llega sin cobro que lo identifique. Así se ensaya la conciliación de pagos sin dueño (ADR 0010).
+     */
+    public function issueForeignQr(Money $amount, ?string $concept, ?string $numRef): string
+    {
+        $ref = 'old'.bin2hex(random_bytes(4));
+        $this->issue($ref, 'qr', new CodiCharge($amount, $concept ?? 'Pago', $numRef ?? '0000000', 0, []), null);
+
+        return $ref;
+    }
+
     private function issue(string $ref, string $channel, CodiCharge $charge, ?string $transactionId): void
     {
         $this->db->table('sim_charges')->insert([

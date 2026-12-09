@@ -1287,6 +1287,266 @@ legend {
   margin-block-start: 1.25rem;
 }
 
+/* ── Conciliación: pagos sin dueño, CSV y cierre (ADR 0010) ─────────────────────────────── */
+
+/*
+ * Un pago sin dueño es un recibo suelto: dinero real (tinta) que todavía no está en ningún cuadro.
+ * Las sugerencias van a lápiz (punteado, como el borrador de Muse); la elegida se entinta.
+ */
+
+.pool-nav .stray-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-block-start: 0.75rem;
+  border: 2px solid var(--rule);
+  border-inline-start-width: 3px;
+  font-weight: 700;
+}
+
+.pool-nav .stray-link.has-pending {
+  border-color: var(--held);
+}
+
+.stray-link .count {
+  font-family: var(--display);
+  font-weight: 800;
+  color: var(--held);
+}
+
+.lead {
+  max-inline-size: 62ch;
+  color: var(--muted);
+}
+
+.empty-state {
+  padding: 1.25rem;
+  border: 2px dashed var(--rule);
+  background: var(--surface);
+  max-inline-size: 62ch;
+}
+
+.stray-list {
+  display: grid;
+  gap: 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.stray {
+  padding: clamp(1rem, 4vw, 1.5rem);
+  background: var(--surface);
+  border: 2px solid var(--ink);
+}
+
+.stray h2 {
+  margin: 0;
+}
+
+.stray h2 .hint.block {
+  margin-block-start: 0.4rem;
+}
+
+.stray-amount {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: var(--step-3);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.stray-reason {
+  margin: 0.5rem 0 0;
+  color: var(--held);
+  font-weight: 700;
+}
+
+.stray-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.5rem 1.5rem;
+  margin-block: 1rem;
+}
+
+.stray-facts dt {
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.stray-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.suggestions {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.suggestions legend {
+  font-weight: 700;
+  margin-block-end: 0.5rem;
+}
+
+.suggestion {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 2px dashed var(--blue);
+  cursor: pointer;
+}
+
+.suggestion:has(input:checked) {
+  border-style: solid;
+  box-shadow: inset 4px 0 0 var(--blue);
+}
+
+.suggestion input {
+  margin-block-start: 0.35rem;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  accent-color: var(--blue);
+}
+
+.confidence {
+  display: inline-block;
+  margin-block: 0.25rem;
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+.confidence-alta {
+  color: var(--paid);
+}
+
+.confidence-media {
+  color: var(--blue);
+}
+
+.confidence-baja {
+  color: var(--muted);
+}
+
+.reasons {
+  margin: 0;
+  padding-inline-start: 1.1rem;
+  font-size: var(--step--1);
+}
+
+.stray .row,
+.csv-preview .row,
+.closing .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.stray form {
+  margin-block-start: 1rem;
+}
+
+.simulator-box {
+  margin-block: 2rem;
+  padding: 1rem 1.25rem;
+  border: 2px dashed var(--held);
+}
+
+.simulator-box h2 {
+  margin-top: 0;
+  color: var(--held);
+}
+
+.refund-list {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.refund-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.csv-import {
+  margin-block: 1rem 2rem;
+}
+
+.csv-preview {
+  padding: 1rem;
+  border: 2px dashed var(--blue);
+  background: var(--surface);
+}
+
+.csv-errors {
+  color: var(--refund);
+  font-size: var(--step--1);
+}
+
+.checks {
+  padding: 0;
+  list-style: none;
+  font-weight: 700;
+}
+
+.checks li {
+  padding: 0.4rem 0;
+}
+
+.check-ok {
+  color: var(--paid);
+}
+
+.check-ko {
+  color: var(--refund);
+}
+
+.report-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  margin: 1rem 0;
+  border-block: 2px solid var(--ink);
+}
+
+.report-totals div {
+  padding: 0.6rem 0.75rem;
+}
+
+.report-totals dt {
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.report-totals dd {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: var(--step-1);
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  .organizer:has(.report) .pool-nav,
+  .organizer:has(.report) .organizer-main > .panel > :not(.closing, .panel-head),
+  .organizer:has(.report) .share {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .suggestion:has(input:checked) {
+    outline: 3px solid Highlight;
+  }
+}
+
 @media print {
   .topbar,
   .skip-link,

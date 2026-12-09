@@ -68,6 +68,9 @@ final readonly class PeyNotificationReader implements NotificationReader
             amount: Money::fromPesos($amount),
             paidAt: (new \DateTimeImmutable)->setTimestamp($datePaid),
             externalMetadata: self::stringify(is_array($metadata) ? $metadata : []),
+            numRef: is_string($json['numRef'] ?? null) || is_int($json['numRef'] ?? null) ? (string) $json['numRef'] : null,
+            concept: is_string($json['concept'] ?? null) ? $json['concept'] : null,
+            trackingKey: is_string($json['metadata']['trackingKey'] ?? null) ? $json['metadata']['trackingKey'] : null,
         );
     }
 

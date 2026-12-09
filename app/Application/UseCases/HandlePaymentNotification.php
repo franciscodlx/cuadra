@@ -18,7 +18,9 @@ use App\Domain\PaymentRequest;
  * 1. Autentica la firma (Standard Webhooks) sobre el cuerpo crudo.
  * 2. Deduplica por webhook-id (bandeja de entrada).
  * 3. Confirma la transacción contra la API de Pey (activado por defecto).
- * 4. En UNA transacción aplica el pago con PaymentApplier (libro por transactionId).
+ * 4. En UNA transacción aplica el pago con PaymentApplier (libro por transactionId). Si no casa con
+ *    ningún cobro, el dinero no se pierde: StrayPaymentRouter lo aplica por su referencia o lo deja
+ *    como «pago sin dueño» para quien organiza (ADR 0010).
  * 5. Publica los hechos solo después del commit.
  */
 final readonly class HandlePaymentNotification
@@ -31,12 +33,13 @@ final readonly class HandlePaymentNotification
         private UnitOfWork $uow,
         private AfterCommit $afterCommit,
         private PaymentApplier $applier,
+        private StrayPaymentRouter $strays,
         private bool $confirmWithProvider,
     ) {}
 
     /**
      * @param  array<string, string|null>  $headers
-     * @return 'applied'|'duplicate'|'ignored'|'unmatched'|'unconfirmed'
+     * @return 'applied'|'duplicate'|'ignored'|'unmatched'|'unconfirmed'|'stray'
      */
     public function execute(string $rawBody, array $headers): string
     {
@@ -74,16 +77,27 @@ final readonly class HandlePaymentNotification
 
                 return new ApplyResult('duplicate');
             }
-            $request = $this->match($notification);
-            $applied = $request === null || $amount === null || $notification->channel === null
-                ? new ApplyResult('unmatched')
-                : $this->applier->apply($request, new ConfirmedPayment(
-                    (string) $notification->transactionId,
+            [$request, $reason] = $this->match($notification);
+            $applied = match (true) {
+                $amount === null || $notification->channel === null || $notification->transactionId === null => new ApplyResult('unmatched'),
+                $request !== null => $this->applier->apply($request, new ConfirmedPayment(
+                    $notification->transactionId,
                     $amount,
                     $notification->channel,
                     $paidAt ?? new \DateTimeImmutable,
-                ));
-            $this->inbox->record($notification->deliveryId, $notification->eventType, $applied->outcome, $request?->poolId);
+                )),
+                default => $this->strays->route(
+                    $notification,
+                    $notification->transactionId,
+                    $amount,
+                    $notification->channel,
+                    $paidAt ?? new \DateTimeImmutable,
+                    $reason,
+                    // Con metadata de Cuadra que no coincide, alguien la alteró: lo decide una persona.
+                    mayAutoApply: ! isset($notification->externalMetadata['paymentRequestId']) && ! isset($notification->externalMetadata['slotId']),
+                ),
+            };
+            $this->inbox->record($notification->deliveryId, $notification->eventType, $applied->outcome, $request->poolId ?? $applied->poolId);
 
             return $applied;
         });
@@ -92,22 +106,30 @@ final readonly class HandlePaymentNotification
         return $result->outcome;
     }
 
-    /** Casa el pago con nuestro cobro: primero por metadata propia, luego por las referencias de Pey. */
-    private function match(VerifiedNotification $n): ?PaymentRequest
+    /**
+     * Casa el pago con nuestro cobro: primero por metadata propia, luego por las referencias de Pey.
+     *
+     * @return array{0: ?PaymentRequest, 1: string} El cobro, o por qué no casó (lo lee quien organiza).
+     */
+    private function match(VerifiedNotification $n): array
     {
         $byMetadata = $n->externalMetadata['paymentRequestId'] ?? null;
         $candidate = ($byMetadata !== null ? $this->requests->find($byMetadata) : null)
             ?? ($n->codiQrId !== null ? $this->requests->findByCodiQrId($n->codiQrId) : null)
             ?? ($n->transactionId !== null ? $this->requests->findByProviderTransactionId($n->transactionId) : null);
         if ($candidate === null) {
-            return null;
+            return [null, match (true) {
+                $byMetadata !== null || isset($n->externalMetadata['slotId']) => 'Su metadata no coincide con ningún cobro de Cuadra',
+                $n->codiQrId !== null => 'Llegó por un QR que Cuadra no emitió (¿uno viejo o impreso?)',
+                default => 'Llegó sin un cobro de Cuadra que lo identifique',
+            }];
         }
         // Si la metadata dice otro cupo, alguien la alteró o es de otra app: no se aplica.
         $slotFromMetadata = $n->externalMetadata['slotId'] ?? null;
         if ($slotFromMetadata !== null && $slotFromMetadata !== $candidate->slotId) {
-            return null;
+            return [null, 'La metadata apunta a otro cupo que su cobro: revisa antes de asignarlo'];
         }
 
-        return $candidate;
+        return [$candidate, ''];
     }
 }

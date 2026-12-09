@@ -261,3 +261,30 @@ describe('17 · tarjeta colectiva', function () {
         'demasiado larga' => ['gift', str_repeat('a', 601)],
     ]);
 });
+
+describe('devoluciones resueltas (ADR 0010)', function () {
+    it('el pago sin lugar del taller se marca devuelto una sola vez', function () {
+        $pool = Pool::workshop('p1', 'Cerámica', null, 1, Money::fromPesos(350), 300, at());
+        $pool->reserve('a', 'Tere', 1, '1000001', at());
+        $pool->expireHolds(at('2026-12-12 20:06:00'));
+        $pool->reserve('b', 'Iván', 1, '1000002', at('2026-12-12 20:06:00'));
+        $pool->applyPayment('b', Money::fromPesos(350), at('2026-12-12 20:07:00'));
+        $pool->applyPayment('a', Money::fromPesos(350), at('2026-12-12 20:08:00'));
+        $pool->releaseEvents();
+
+        expect($pool->slot('a')->refundDue()->cents)->toBe(35000);
+        $pool->settleRefund('a', at('2026-12-12 21:00:00'));
+
+        expect($pool->slot('a')->refundedAt())->not->toBeNull()
+            ->and(types($pool->releaseEvents()))->toBe(['RefundSettled'])
+            ->and(fn () => $pool->settleRefund('a', at()))->toThrow(DomainError::class, 'ya estaba registrada');
+    });
+
+    it('lo pagado de más también se devuelve; un cupo sin sobrante no tiene nada que devolver', function () {
+        $pool = Pool::split('p1', 'Cena', null, Money::cents(1000), people('Ana', 'Beto'), at());
+        $pool->applyPayment('s0', Money::cents(700), at());
+
+        expect($pool->slot('s0')->refundDue()->cents)->toBe(200)
+            ->and(fn () => $pool->settleRefund('s1', at()))->toThrow(DomainError::class, 'nada por devolver');
+    });
+});

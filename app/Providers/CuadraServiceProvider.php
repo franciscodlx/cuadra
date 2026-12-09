@@ -11,11 +11,15 @@ use App\Application\Ports\IdGenerator;
 use App\Application\Ports\NotificationReader;
 use App\Application\Ports\PaymentGateway;
 use App\Application\Ports\PaymentLedger;
+use App\Application\Ports\PaymentMatcher;
 use App\Application\Ports\PaymentRequestRepository;
 use App\Application\Ports\PoolRepository;
 use App\Application\Ports\ServiceHealth;
+use App\Application\Ports\SlotDirectory;
+use App\Application\Ports\StrayPaymentRepository;
 use App\Application\Ports\UnitOfWork;
 use App\Application\Ports\WebhookInbox;
+use App\Application\Reconciliation\RuleMatcher;
 use App\Application\UseCases\AssistOrganizer;
 use App\Application\UseCases\DraftDedication;
 use App\Application\UseCases\HandlePaymentNotification;
@@ -25,13 +29,17 @@ use App\Application\UseCases\RequestPayment;
 use App\Domain\PaymentRequest;
 use App\Infrastructure\Agent\ScriptedAgentModel;
 use App\Infrastructure\Agent\ScriptedCardWriter;
+use App\Infrastructure\Agent\ScriptedPaymentMatcher;
 use App\Infrastructure\Events\LaravelEventPublisher;
 use App\Infrastructure\Muse\MuseAgentModel;
 use App\Infrastructure\Muse\MuseCardWriter;
 use App\Infrastructure\Muse\MuseClient;
+use App\Infrastructure\Muse\MusePaymentMatcher;
 use App\Infrastructure\Persistence\DbPaymentLedger;
 use App\Infrastructure\Persistence\DbPaymentRequestRepository;
 use App\Infrastructure\Persistence\DbPoolRepository;
+use App\Infrastructure\Persistence\DbSlotDirectory;
+use App\Infrastructure\Persistence\DbStrayPaymentRepository;
 use App\Infrastructure\Persistence\DbUnitOfWork;
 use App\Infrastructure\Persistence\DbWebhookInbox;
 use App\Infrastructure\Pey\HttpWebhookDelivery;
@@ -108,6 +116,8 @@ final class CuadraServiceProvider extends ServiceProvider
         $this->app->bind(PaymentRequestRepository::class, DbPaymentRequestRepository::class);
         $this->app->bind(PaymentLedger::class, DbPaymentLedger::class);
         $this->app->bind(WebhookInbox::class, DbWebhookInbox::class);
+        $this->app->bind(StrayPaymentRepository::class, DbStrayPaymentRepository::class);
+        $this->app->bind(SlotDirectory::class, DbSlotDirectory::class);
         $this->app->bind(UnitOfWork::class, DbUnitOfWork::class);
         $this->app->bind(EventPublisher::class, LaravelEventPublisher::class);
 
@@ -148,6 +158,11 @@ final class CuadraServiceProvider extends ServiceProvider
             $app->make(PoolTools::class),
             max(1, (int) config('cuadra.agent.max_rounds')),
         ));
+        // Conciliación (ADR 0010): Muse ordena candidatos reales; sin Muse, las mismas reglas.
+        $this->app->bind(PaymentMatcher::class, fn (Application $app) => self::usesMuse()
+            ? new MusePaymentMatcher($app->make(MuseClient::class))
+            : new ScriptedPaymentMatcher(new RuleMatcher));
+
         $this->app->bind(DraftDedication::class, fn (Application $app) => new DraftDedication(
             $app->make(PoolRepository::class),
             self::usesMuse() ? new MuseCardWriter($app->make(MuseClient::class)) : new ScriptedCardWriter,

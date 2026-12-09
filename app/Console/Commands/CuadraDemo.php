@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Application\UseCases\ExpireHolds;
+use App\Application\UseCases\GetClosingReport;
 use App\Application\UseCases\GetPoolView;
+use App\Application\UseCases\ListStrayPayments;
 use App\Application\UseCases\OpenPool;
 use App\Application\UseCases\OpenPoolCommand;
 use App\Application\UseCases\PaymentIntent;
 use App\Application\UseCases\PaymentTicket;
 use App\Application\UseCases\ReconcilePayments;
 use App\Application\UseCases\RequestPayment;
+use App\Application\UseCases\ResolveStrayPayment;
 use App\Application\UseCases\ServeMeal;
+use App\Application\UseCases\SettleRefund;
 use App\Domain\DomainError;
 use App\Domain\Money;
 use App\Domain\PaymentChannel;
@@ -35,8 +39,10 @@ final class CuadraDemo extends Command
 
     protected $description = 'Recorre los cinco casos de Cuadra con el simulador de Pey';
 
-    public function handle(OpenPool $open, RequestPayment $pay, GetPoolView $view, ServeMeal $serve, ReconcilePayments $reconcile): int
-    {
+    public function handle(
+        OpenPool $open, RequestPayment $pay, GetPoolView $view, ServeMeal $serve, ReconcilePayments $reconcile,
+        ListStrayPayments $strays, ResolveStrayPayment $resolve, SettleRefund $settle, GetClosingReport $report,
+    ): int {
         if (CuadraServiceProvider::isLive()) {
             $this->error('PEY_MODE=live cobra dinero real. La demo solo corre con el simulador.');
 
@@ -84,20 +90,39 @@ final class CuadraDemo extends Command
         $this->paid($sim, $tardo, note: 'Tere paga tarde: ya no hay lugar, queda por devolver (nunca un lugar de más)');
         Date::setTestNow();
         $this->summary($view->execute($taller->id, organizer: true));
+        $settle->execute($taller->id, $tardo->slot->id);
+        $this->line('  Quien organiza le devuelve a Tere desde su banca y lo marca: '.$report->execute($taller->id)['checks'][1]['label'].'.');
 
         $this->title('19 · Facturas que se concilian solas');
         $cobranza = $open->execute(new OpenPoolCommand(PoolKind::Invoices, 'Cobranza de diciembre', invoices: [
             ['folio' => 'F-101', 'customer' => 'Papelería Luna', 'amount' => Money::fromPesos(1800)],
             ['folio' => 'F-102', 'customer' => 'Café Raíz', 'amount' => Money::fromPesos(950)],
+            ['folio' => 'F-103', 'customer' => 'Taller Hnos. Ruiz', 'amount' => Money::fromPesos(2300)],
         ]));
-        [$f101, $f102] = $cobranza->slots();
+        [$f101, $f102, $f103] = $cobranza->slots();
         $t = $pay->execute($cobranza->id, new PaymentIntent(PaymentChannel::CodiQr, slotId: $f101->id));
         $this->paid($sim, $t, amount: 1000, note: 'Papelería Luna abona $1,000');
         $t = $pay->execute($cobranza->id, new PaymentIntent(PaymentChannel::CodiQr, slotId: $f101->id));
         $this->paid($sim, $t, note: 'y luego liquida lo que falta');
         $t = $pay->execute($cobranza->id, new PaymentIntent(PaymentChannel::PaymentLink, slotId: $f102->id));
         $this->paid($sim, $t, note: 'Café Raíz paga con tarjeta');
+
+        // ADR 0010: dinero que llega sin el cobro de Cuadra.
+        $foreign = $sim->pay($sim->issueForeignQr(Money::fromPesos(1000), 'abono', $f103->reference));
+        $this->line("  Taller Ruiz abona \$1,000 con un QR viejo pero con la referencia {$f103->reference} → HTTP ".implode(', ', $foreign['statuses']).' (se concilia sola)');
+        $loose = $sim->pay($sim->issueForeignQr(Money::fromPesos(1300), 'resto fac 103 hnos ruiz', null));
+        $stray = collect($strays->execute()['pending'])->firstWhere('id', $loose['transactionId']);
+        if ($stray === null) {
+            $this->error('El pago sin referencia no quedó por revisar.');
+
+            return self::FAILURE;
+        }
+        $top = $stray['suggestions'][0];
+        $this->line("  Llegan \$1,300 sin referencia («{$stray['concept']}»): por revisar. Sugerencia: {$top['label']} ({$top['confidence']}) — ".implode('; ', $top['reasons']));
+        $resolve->assign((string) $stray['id'], (string) $top['poolId'], (string) $top['slotId']);
+        $this->line('  Quien organiza confirma la sugerencia → se aplica una sola vez.');
         $this->summary($view->execute($cobranza->id, organizer: true));
+        $this->line('  Cierre: '.$report->execute($cobranza->id)['checks'][0]['label']);
 
         $this->title('20 · Comidas patrocinadas');
         $comedor = $open->execute(new OpenPoolCommand(PoolKind::Meals, 'Comedor La Esquina', unitPrice: Money::fromPesos(65)));

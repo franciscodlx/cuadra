@@ -17,6 +17,9 @@ export interface SlotView {
   heldUntil: string | null;
   paidAt: string | null;
   mealsAvailable: number;
+  /** Lo que hay que devolver (pago sin lugar o de más) y cuándo quien organiza lo devolvió. */
+  refundCents: number;
+  refundedAt: string | null;
 }
 
 export interface PoolTotals {
@@ -150,6 +153,84 @@ export interface AssistInput {
   history?: AgentTurn[];
 }
 
+/** Conciliación inteligente (ADR 0010). */
+export interface MatchSuggestion {
+  poolId: string;
+  poolTitle: string;
+  poolKind: PoolKind;
+  slotId: string;
+  label: string;
+  note: string | null;
+  reference: string;
+  dueCents: number;
+  remainingCents: number;
+  score: number;
+  confidence: 'alta' | 'media' | 'baja';
+  reasons: string[];
+  source: 'reglas' | 'muse';
+}
+
+export interface StrayPayment {
+  id: string;
+  amountCents: number;
+  amountLabel: string;
+  channel: string;
+  paidAt: string;
+  numRef: string | null;
+  concept: string | null;
+  trackingKey: string | null;
+  reason: string;
+  status: 'pending' | 'assigned' | 'dismissed';
+  poolId: string | null;
+  slotId: string | null;
+  resolution: string | null;
+  resolvedAt: string | null;
+  suggestions?: MatchSuggestion[];
+}
+
+export interface InvoiceRow {
+  folio: string;
+  customer: string | null;
+  amount: number;
+}
+
+export interface InvoicePreview {
+  rows: InvoiceRow[];
+  errors: { line: number; message: string }[];
+  header: boolean;
+  delimiter: string;
+}
+
+export interface ClosingReport {
+  pool: { id: string; title: string; kind: PoolKind; kindLabel: string; status: PoolStatus; createdAt: string; completedAt: string | null };
+  generatedAt: string;
+  rows: {
+    slotId: string;
+    label: string;
+    note: string | null;
+    reference: string;
+    status: SlotStatus;
+    dueCents: number;
+    paidCents: number;
+    outstandingCents: number;
+    refundCents: number;
+    refundedAt: string | null;
+    charges: { transactionId: string; amountCents: number; channel: string; paidAt: string; source: 'cobro' | 'referencia' | 'a mano' }[];
+  }[];
+  totals: {
+    dueCents: number;
+    collectedCents: number;
+    chargesCount: number;
+    outstandingCents: number;
+    refundPendingCents: number;
+    refundSettledCents: number;
+    keptCents: number;
+    strayAssignedCount: number;
+  };
+  checks: { ok: boolean; label: string }[];
+  balanced: boolean;
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -178,11 +259,14 @@ interface ErrorBody {
   errors?: Record<string, string[]>;
 }
 
-async function call<T>(method: string, path: string, body?: unknown, admin = false): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+function authHeaders(admin: boolean): Record<string, string> {
   const token = admin ? session.token() : null;
-  if (token) headers['Authorization'] = `Bearer ${token}`;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function call<T>(method: string, path: string, body?: unknown, admin = false): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json', ...authHeaders(admin) };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
   const init: RequestInit = { method, headers };
   if (body !== undefined) init.body = JSON.stringify(body);
   const res = await fetch(`/api${path}`, init);
@@ -233,6 +317,26 @@ export const api = {
   draftDedication: (poolId: string) =>
     call<{ text: string; source: 'muse' | 'scripted'; fellBack: boolean }>('POST', `/pools/${id(poolId)}/dedication/draft`, {}, true),
   dedicate: (poolId: string, text: string) => call<{ dedication: string }>('PUT', `/pools/${id(poolId)}/dedication`, { text }, true),
+  strays: () => call<{ pending: StrayPayment[]; resolved: StrayPayment[] }>('GET', '/strays', undefined, true),
+  suggestStray: (strayId: string) =>
+    call<{ suggestions: MatchSuggestion[]; source: 'muse' | 'reglas' | 'scripted'; fellBack: boolean }>('POST', `/strays/${id(strayId)}/suggest`, {}, true),
+  assignStray: (strayId: string, poolId: string, slotId: string) =>
+    call<{ poolId: string; slotId: string }>('POST', `/strays/${id(strayId)}/assign`, { poolId, slotId }, true),
+  dismissStray: (strayId: string, note: string) => call<{ ok: boolean }>('POST', `/strays/${id(strayId)}/dismiss`, { note }, true),
+  simulateDeposit: (input: { amount: number; concept?: string; numRef?: string }) =>
+    call<{ queued: boolean }>('POST', '/simulator/deposits', input, true),
+  parseInvoices: (csv: string) => call<InvoicePreview>('POST', '/invoices/parse', { csv }, true),
+  importInvoices: (poolId: string, rows: InvoiceRow[]) =>
+    call<{ added: string[]; skipped: string[] }>('POST', `/pools/${id(poolId)}/invoices/import`, { rows }, true),
+  settleRefund: (poolId: string, slotId: string) => call<{ ok: boolean }>('POST', `/pools/${id(poolId)}/slots/${id(slotId)}/refund`, {}, true),
+  report: (poolId: string) => call<ClosingReport>('GET', `/pools/${id(poolId)}/report`, undefined, true),
+  /** El CSV necesita el token en el encabezado: se baja con fetch y se ofrece como archivo. */
+  reportCsv: async (poolId: string): Promise<{ blob: Blob; filename: string }> => {
+    const res = await fetch(`/api/pools/${id(poolId)}/report.csv`, { headers: { Accept: 'text/csv', ...authHeaders(true) } });
+    if (!res.ok) throw new ApiError(res.status, errorMessage(res.status, {}));
+    const filename = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'cierre.csv';
+    return { blob: await res.blob(), filename };
+  },
   reconcile: () => call<Record<string, number>>('POST', '/operator/reconcile', {}, true),
   webhooks: (poolId?: string) =>
     call<{ deliveries: WebhookDelivery[] }>(

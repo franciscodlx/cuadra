@@ -103,6 +103,14 @@ curl -s localhost:7280/api/payments/<paymentRequestId>        # slot.status = pa
 | `GET` | `/api/operator/health` | organizador | Modo (simulador/live) y último estado de Pey (p. ej. CoDi sin activar) |
 | `POST` | `/webhooks/pey` | Pey | Aviso firmado (Standard Webhooks): `codi.qr.payment_received`, `codi.pn.payment_received`, `payment_link.status_updated` |
 | `POST` | `/api/simulator/payments` | solo simulador | «Paga» un cobro: `ref` o `paymentRequestId`; `deliveries` 0 = aviso perdido, >1 = duplicados; `amount` = abono |
+| `GET` | `/api/strays` | organizador | Pagos por revisar (con sugerencias por reglas) y resueltos recientes |
+| `POST` | `/api/strays/{id}/suggest` | organizador | Muse ordena cupos reales para ese pago (si falla, reglas) |
+| `POST` | `/api/strays/{id}/assign` · `/dismiss` | organizador | Asignarlo a un cupo `{poolId, slotId}` o descartarlo `{note}` |
+| `POST` | `/api/invoices/parse` | organizador | Vista previa de un CSV de facturas `{csv}` (no escribe) |
+| `POST` | `/api/pools/{id}/invoices/import` | organizador | Agrega las facturas revisadas `{rows}`; salta folios repetidos |
+| `POST` | `/api/pools/{id}/slots/{slotId}/refund` | organizador | Marca como devuelto lo que sobraba de un cupo |
+| `GET` | `/api/pools/{id}/report` · `/report.csv` | organizador | Reporte de cierre (banco = cupos) en JSON o CSV |
+| `POST` | `/api/simulator/deposits` | organizador, solo simulador | Un pago con un QR que Cuadra no emitió `{amount, concept?, numRef?}` |
 
 ## Calidad
 
@@ -112,20 +120,25 @@ npm run check       # lo anterior + tsc + Vitest
 npm run e2e         # Playwright: app real + Reverb + simulador (escritorio y celular), axe WCAG 2.2 AA
 ```
 
-- **179 pruebas** Pest: dominio de los cinco casos (reparto al centavo, metas, cupo del taller, abonos, comidas),
+- **211 pruebas** Pest: dominio de los cinco casos (reparto al centavo, metas, cupo del taller, abonos, comidas),
   firma Standard Webhooks con el vector oficial, contrato de Pey (`Http::fake`), flujo webhook → cupo, duplicados por
   `webhook-id` y por `transactionId`, Pey sin confirmar (503), metadata alterada, aviso perdido + conciliación,
   pago tardío sin lugar, privacidad de la cobranza, límites, pantallas + CSP, **el agente** (contrato de Muse con
-  herramientas y foto, autocorrección, rondas acotadas, respaldo sin red, nada se crea), tarjeta colectiva, **evals**, `cuadra:preflight` (sin imprimir secretos) y
+  herramientas y foto, autocorrección, rondas acotadas, respaldo sin red, nada se crea), tarjeta colectiva, **evals**, `cuadra:preflight` (sin imprimir secretos), **conciliación** (pagos sin dueño, conciliación sola por
+  referencia, metadata alterada, Muse con `Http::fake` e intento de inyección en el concepto, CSV de Excel, reporte que
+  detecta descuadres, CSV sin fórmulas) y
   **reglas de arquitectura**.
-- **22 pruebas** Vitest: la cuadrícula de cada caso, avisos en palabras, resultado de un cobro, listas pegadas
-  (personas y facturas), borrador del agente, reducción de la foto, formatos.
-- **46 E2E** Playwright (escritorio + Pixel 7): los cinco casos de punta a punta en el navegador, apartado del taller y
+- **24 pruebas** Vitest: la cuadrícula de cada caso, avisos en palabras, resultado de un cobro, listas pegadas
+  (personas y facturas), borrador del agente, reducción de la foto, CSV en Windows-1252, formatos.
+- **58 E2E** Playwright (escritorio + Pixel 7): los cinco casos de punta a punta en el navegador, apartado del taller y
   «sin lugares», mesa en vivo por Reverb, mostrador, liga personal de factura con abono, teclado, CSP, token inválido,
-  Muse (borrador → abrir, preguntas, ajustar en el formulario, foto del ticket), tarjeta colectiva, y **axe sin
+  Muse (borrador → abrir, preguntas, ajustar en el formulario, foto del ticket), tarjeta colectiva, **pagos por revisar** (asignar
+  con la sugerencia, conciliación sola, descartar con nota), CSV de Excel, cierre con devolución y descarga, y **axe sin
   violaciones** en claro y oscuro.
 - **Evals del agente** (`evals/agent.json`, 14 casos, sin LLM-juez): `php artisan cuadra:evals` (guionado, gate al
   100 % dentro de Pest) · `php artisan cuadra:evals --model=muse --min=0.85` (Muse real: cuesta).
+- **Evals de la conciliación** (`evals/matcher.json`, 12 casos): `php artisan cuadra:evals-conciliacion` (reglas, gate
+  al 100 %) · `--model=muse` (Muse real 12/12).
 - **Imagen de producción** probada en local: `docker compose` de `deploy/` con los 4 roles, `deploy/smoke.sh` en
   verde (salud, pantallas, assets, webhook 401, rutas vivas, WebSocket por Caddy, CSP) y un cobro simulado de punta
   a punta con la mesa actualizándose por Reverb.
@@ -153,8 +166,10 @@ Laravel 13 + PHP 8.4 con arquitectura limpia: [`docs/ARCHITECTURE.md`](docs/ARCH
 4. ✅ **Infra** — una imagen FrankenPHP con 4 roles (web, worker, scheduler, Reverb detrás de Caddy en un solo puerto),
    despliegue en el homelab nitro-lab (`cuadra.franciscodlx.dev`, túnel de Cloudflare), `cuadra:preflight`, smoke sin
    dinero, avisos del simulador por la red interna, CI del hub `ci/`. ADR 0009, [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md).
-5. **Conciliación inteligente** — importar facturas (CSV), pagos que llegan sin referencia → sugerencias de Muse con
-   aprobación humana, reporte de cierre y «por devolver» resuelto.
+5. ✅ **Conciliación inteligente** — los pagos confirmados que no casan con un cobro ya no se pierden: se concilian solos
+   si su referencia identifica un cupo, o quedan en **«Pagos por revisar»** con sugerencias (reglas sin costo y Muse,
+   que solo elige entre cupos reales) que quien organiza confirma. Facturas desde CSV de Excel con vista previa,
+   devoluciones marcadas y **reporte de cierre** que comprueba banco = cupos (CSV). ADR 0010.
 6. **Ensayo general** — carga con k6 sobre la imagen de producción + auditoría de consistencia, guion de la demo con
    plan B y prueba real de $1.
 

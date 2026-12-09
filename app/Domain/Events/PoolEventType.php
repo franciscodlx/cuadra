@@ -27,4 +27,5 @@ enum PoolEventType: string
     case MealServed = 'MealServed';
     /** Quien organiza confirmó la dedicatoria de la tarjeta colectiva del regalo. */
     case CardDedicated = 'CardDedicated';
+    case RefundSettled = 'RefundSettled';
 }

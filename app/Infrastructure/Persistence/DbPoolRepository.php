@@ -39,6 +39,7 @@ final readonly class DbPoolRepository implements PoolRepository
                 heldUntil: Time::fromDb($s->held_until),
                 paidAt: Time::fromDb($s->paid_at),
                 unitsServed: (int) $s->units_served,
+                refundedAt: Time::fromDb($s->refunded_at),
             );
         }
 
@@ -93,10 +94,11 @@ final readonly class DbPoolRepository implements PoolRepository
                 'paid_at' => Time::toDb($slot->paidAt()),
                 'units_served' => $slot->unitsServed(),
                 'created_at' => Time::toDb($slot->createdAt),
+                'refunded_at' => Time::toDb($slot->refundedAt()),
             ];
         }
         if ($rows !== []) {
-            $this->db->table('slots')->upsert($rows, ['id'], ['paid_cents', 'status', 'held_until', 'paid_at', 'units_served']);
+            $this->db->table('slots')->upsert($rows, ['id'], ['paid_cents', 'status', 'held_until', 'paid_at', 'units_served', 'refunded_at']);
         }
     }
 

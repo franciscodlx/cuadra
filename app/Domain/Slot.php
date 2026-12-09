@@ -30,6 +30,8 @@ final class Slot
         private ?\DateTimeImmutable $heldUntil = null,
         private ?\DateTimeImmutable $paidAt = null,
         private int $unitsServed = 0,
+        /** Cuándo quien organiza devolvió lo que sobraba (pago sin lugar o de más). */
+        private ?\DateTimeImmutable $refundedAt = null,
     ) {
         if ($units < 1) {
             throw new DomainError('Un cupo cubre al menos una unidad');
@@ -140,6 +142,29 @@ final class Slot
         $this->paid = $this->paid->plus($amount);
         $this->status = SlotStatus::Overflow;
         $this->heldUntil = null;
+    }
+
+    /** Lo que hay que devolver: todo si pagó sin lugar, o lo que pagó de más. */
+    public function refundDue(): Money
+    {
+        return $this->status === SlotStatus::Overflow ? $this->paid : $this->excess();
+    }
+
+    public function refundedAt(): ?\DateTimeImmutable
+    {
+        return $this->refundedAt;
+    }
+
+    /** @internal Solo Pool. */
+    public function settleRefund(\DateTimeImmutable $now): void
+    {
+        if ($this->refundDue()->isZero()) {
+            throw new DomainError('Este cupo no tiene nada por devolver');
+        }
+        if ($this->refundedAt !== null) {
+            throw new DomainError('Esta devolución ya estaba registrada');
+        }
+        $this->refundedAt = $now;
     }
 
     /** @internal Solo Pool. */

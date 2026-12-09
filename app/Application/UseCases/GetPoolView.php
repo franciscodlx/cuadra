@@ -100,6 +100,8 @@ final readonly class GetPoolView
             'heldUntil' => $s->heldUntil()?->format(DATE_ATOM),
             'paidAt' => $s->paidAt()?->format(DATE_ATOM),
             'mealsAvailable' => $s->mealsAvailable(),
+            'refundCents' => $s->refundDue()->cents,
+            'refundedAt' => $s->refundedAt()?->format(DATE_ATOM),
         ];
     }
 }

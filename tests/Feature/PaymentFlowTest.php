@@ -101,7 +101,7 @@ it('ignora pagos cuyo cupo en la metadata no coincide con el cobro', function ()
 
     bankPays($ticket);
 
-    expect(DB::table('webhook_deliveries')->value('outcome'))->toBe('unmatched')
+    expect(DB::table('webhook_deliveries')->value('outcome'))->toBe('stray')
         ->and(slotNamed($pool['id'], 'Ana')['status'])->toBe('pending')
         ->and(slotNamed($pool['id'], 'Beto')['status'])->toBe('pending');
 });

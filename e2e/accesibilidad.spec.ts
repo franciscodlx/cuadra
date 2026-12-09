@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
-import { enterAsOrganizer, openPool, payFor, requestPayment } from './helpers';
+import { auth, enterAsOrganizer, openPool, payFor, requestPayment } from './helpers';
 
 const audit = async (page: Page) => {
   const results = await new AxeBuilder({ page })
@@ -26,6 +26,19 @@ for (const scheme of ['light', 'dark'] as const) {
       await audit(page);
       await page.goto(`/organizar?bolsa=${pool.id}`);
       await expect(page.getByTestId('paid')).toHaveText('$100');
+      await audit(page);
+    });
+
+    test('pagos por revisar y reporte de cierre sin violaciones', async ({ page, request }) => {
+      const pool = await openPool(request, { kind: 'invoices', invoices: [{ folio: 'AX-1', customer: 'Óptica Sol', amount: 300 }] });
+      await request.post('/api/simulator/deposits', { headers: auth, data: { amount: 300, concept: 'pago AX-1 optica' } });
+      await page.goto('/organizar?vista=pagos');
+      await enterAsOrganizer(page);
+      await expect(page.getByRole('article').first()).toBeVisible();
+      await audit(page);
+      await page.goto(`/organizar?bolsa=${pool.id}`);
+      await page.getByRole('button', { name: 'Ver el reporte de cierre' }).click();
+      await expect(page.getByTestId('closing-report')).toBeVisible();
       await audit(page);
     });
 
