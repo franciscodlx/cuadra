@@ -36,6 +36,7 @@
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="ADMIN_TOKEN" value="test-admin-token" force="true"/>
         <env name="PEY_MODE" value="simulator" force="true"/>
+        <env name="PEY_CODI" value="auto" force="true"/>
         <env name="PEY_API_KEY" value="" force="true"/>
         <env name="PEY_WEBHOOK_SECRET" value="" force="true"/>
         <env name="MODEL_API_KEY" value="" force="true"/>

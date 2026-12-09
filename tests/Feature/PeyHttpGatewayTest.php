@@ -104,6 +104,7 @@ it('traduce las fallas de Pey a respuestas que la pantalla puede explicar', func
     expect(poolView($pool['id'])['totals']['seatsAvailable'])->toBe(1);
 })->with([
     'CoDi sin activar' => [fn () => new PaymentProviderError('API key does not have CoDi enabled', 403), 424, 'CODI_NOT_ENABLED'],
+    'cuenta sin métodos de pago' => [fn () => new PaymentProviderError('API key has no payment methods enabled', 403), 424, 'PAYMENTS_NOT_ENABLED'],
     'rechazo' => [fn () => new PaymentProviderError('Invalid phone', 400), 424, 'PROVIDER_REJECTED'],
     'Pey caído' => [fn () => new PaymentProviderError('Pey respondió 500', 500), 503, 'PROVIDER_UNAVAILABLE'],
     'sin red' => [fn () => new PaymentProviderError('timeout'), 503, 'PROVIDER_UNAVAILABLE'],

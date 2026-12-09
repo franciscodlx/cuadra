@@ -50,6 +50,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 'error' => 'CoDi todavía no está activado en la cuenta de Pey. En cuanto lo activen, los cobros funcionan.',
                 'type' => 'CODI_NOT_ENABLED',
             ], 424),
+            PaymentProviderError::PAYMENTS_NOT_ENABLED => response()->json([
+                'error' => 'Esta bolsa todavía no puede recibir pagos: la cuenta de Pey aún no tiene activado el cobro con tarjeta ni con CoDi. No se cobró nada.',
+                'type' => 'PAYMENTS_NOT_ENABLED',
+            ], 424),
             PaymentProviderError::REJECTED => response()->json(['error' => 'El banco rechazó el cobro. Avísale al operador.', 'type' => 'PROVIDER_REJECTED'], 424),
             default => response()->json(['error' => 'El banco no respondió, intenta de nuevo en un momento.', 'type' => 'PROVIDER_UNAVAILABLE'], 503, ['Retry-After' => '30']),
         });
