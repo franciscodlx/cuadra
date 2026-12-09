@@ -1,0 +1,46 @@
+# FrankenPHP: Laravel + proxy a Reverb en el MISMO puerto. Así el túnel de Cloudflare publica un
+# solo servicio (localhost:7280) y el navegador abre el WebSocket en wss://cuadra.franciscodlx.dev/app/…
+{
+	frankenphp
+	auto_https off
+	admin off
+}
+
+:7280 {
+	root * /app/public
+	encode zstd br gzip
+
+	# Reverb (protocolo pusher): solo el WebSocket de las pantallas. La API de eventos (/apps/*) NO se
+	# publica: Laravel le habla directo a reverb:8080 por la red interna del compose.
+	@reverb path /app/*
+	handle @reverb {
+		reverse_proxy {$REVERB_UPSTREAM:reverb:8080}
+	}
+
+	# Los avisos de Pey pesan menos de 2 KB; la app además rechaza > CUADRA_WEBHOOK_MAX_BYTES (ADR 0005).
+	@webhook path /webhooks/*
+	request_body @webhook {
+		max_size 64KB
+	}
+
+	# La foto del ticket para el agente (ADR 0008) es la petición más grande: tope explícito.
+	@agent path /api/agent/*
+	request_body @agent {
+		max_size 6MB
+	}
+
+	# Assets de Vite con hash: caché larga.
+	@build path /build/*
+	header @build Cache-Control "public, max-age=31536000, immutable"
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	handle {
+		php_server
+	}
+}

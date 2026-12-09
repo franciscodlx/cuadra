@@ -118,7 +118,7 @@ final class CuadraServiceProvider extends ServiceProvider
         $this->app->bind(NotificationReader::class, PeyNotificationReader::class);
         $this->app->bind(WebhookDelivery::class, fn (Application $app) => new HttpWebhookDelivery(
             $app->make(Http::class),
-            rtrim((string) config('app.url'), '/').'/webhooks/pey',
+            self::simulatorWebhookUrl(),
         ));
         $this->app->singleton(ServiceHealth::class, CacheServiceHealth::class);
         $this->app->bind(PaymentGateway::class, fn (Application $app) => new ObservedPaymentGateway(
@@ -173,6 +173,14 @@ final class CuadraServiceProvider extends ServiceProvider
     public static function usesMuse(): bool
     {
         return config('cuadra.agent.model') === 'muse';
+    }
+
+    /** Destino de los avisos del simulador: la red interna si se configuró, si no APP_URL. */
+    public static function simulatorWebhookUrl(): string
+    {
+        $url = (string) config('cuadra.pey.simulator_webhook_url');
+
+        return $url !== '' ? $url : rtrim((string) config('app.url'), '/').'/webhooks/pey';
     }
 
     public static function webhookSecret(): string

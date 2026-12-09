@@ -1,0 +1,67 @@
+# Stub — cuadra (Hackatón México 2026, CoDi + Pey, casos 16–20). La lógica vive en franciscodlx/ci-projects.
+# PHP: Pint + PHPStan nivel 8 + Pest (incluye el gate de evals del agente guionado). Web: TypeScript
+# + Vitest. E2E: Playwright + axe contra Laravel + Reverb en modo simulador (sin dinero ni secretos).
+# Imagen Docker (FrankenPHP) y escaneo de secretos.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    uses: franciscodlx/ci-projects/.github/workflows/laravel-ci.yml@v1
+    with:
+      # Convención del hub: un CI nuevo empieza sin bloquear; quítalo tras una semana en verde.
+      allow-failure: true
+      php-versions: '["8.4"]'
+      php-extensions: 'mbstring, bcmath, intl, pdo_sqlite, sqlite3, pcntl'
+      prepare-command: 'cp -n .env.example .env && php artisan key:generate'
+      lint-command: 'vendor/bin/pint --test'
+      analyse-command: 'vendor/bin/phpstan analyse --memory-limit=1G --no-progress'
+      test-command: 'php artisan test --compact'
+
+  web:
+    uses: franciscodlx/ci-projects/.github/workflows/node-ci.yml@v1
+    with:
+      allow-failure: true
+      node-version-file: .nvmrc
+      package-manager: npm
+      commands: |
+        npm run typecheck
+        npm test
+
+  e2e:
+    uses: franciscodlx/ci-projects/.github/workflows/node-ci.yml@v1
+    with:
+      allow-failure: true
+      node-version-file: .nvmrc
+      package-manager: npm
+      commands: |
+        composer install --prefer-dist --no-interaction --no-progress
+        cp -n .env.example .env && php artisan key:generate
+        npx playwright install --with-deps chromium
+        CI=true npm run e2e
+
+  imagen:
+    uses: franciscodlx/ci-projects/.github/workflows/node-ci.yml@v1
+    with:
+      allow-failure: true
+      commands: |
+        docker build -t cuadra:ci .
+        docker run --rm --entrypoint php cuadra:ci artisan --version
+        # El preflight debe negarse a arrancar en live sin llaves (nunca imprime valores).
+        out=$(docker run --rm -e APP_KEY=base64:$(openssl rand -base64 32) -e ADMIN_TOKEN=$(openssl rand -hex 24) \
+          -e PEY_MODE=live cuadra:ci cuadra:preflight 2>&1 || true)
+        echo "$out" | grep -q 'PEY_API_KEY (modo live)' && echo "$out" | grep -q 'Configuración incompleta'
+
+  secretos:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: franciscodlx/ci-projects/.github/workflows/secret-scan.yml@v1

@@ -1,0 +1,67 @@
+# Producción en el homelab (nitro-lab). Lo levanta deploy/deploy.sh.
+# Secretos en ~/cuadra/.env del servidor (APP_KEY, ADMIN_TOKEN, PEY_*, MODEL_API_KEY, REVERB_APP_*): nunca en git.
+#
+# Público: el túnel de Cloudflare del homelab publica cuadra.franciscodlx.dev → http://localhost:7280.
+# Solo «web» publica puerto, y solo en 127.0.0.1. Reverb va detrás de Caddy (mismo puerto, ruta /app/*).
+name: cuadra
+
+x-app: &app
+  build:
+    context: ..
+    dockerfile: Dockerfile
+  image: cuadra:latest
+  restart: unless-stopped
+  env_file: ../../.env
+  environment:
+    # Fijos de este despliegue: ganan sobre lo que diga el .env.
+    APP_URL: ${CUADRA_PUBLIC_URL:-https://cuadra.franciscodlx.dev}
+    BROADCAST_CONNECTION: reverb
+    REVERB_HOST: reverb
+    REVERB_PORT: '8080'
+    REVERB_SCHEME: http
+    REVERB_PUBLIC_HOST: ${CUADRA_PUBLIC_HOST:-cuadra.franciscodlx.dev}
+    REVERB_PUBLIC_PORT: ${CUADRA_PUBLIC_PORT:-443}
+    REVERB_PUBLIC_SCHEME: ${CUADRA_PUBLIC_SCHEME:-https}
+    # El simulador entrega sus avisos por la red interna, no por Cloudflare (ADR 0009).
+    PEY_SIMULATOR_WEBHOOK_URL: http://web:7280/webhooks/pey
+    REVERB_ALLOWED_ORIGINS: ${CUADRA_PUBLIC_HOST:-cuadra.franciscodlx.dev}
+  volumes:
+    - data:/var/lib/cuadra
+
+services:
+  web:
+    <<: *app
+    command: ['web']
+    ports:
+      - '127.0.0.1:${CUADRA_PORT:-7280}:7280'
+
+  # Cola en base: cobros simulados y tareas cortas. El tiempo real va directo (ShouldBroadcastNow).
+  worker:
+    <<: *app
+    command: ['worker']
+    healthcheck: { disable: true }
+    depends_on:
+      web:
+        condition: service_healthy
+
+  # Suelta apartados vencidos (cada 5 s) y concilia pagos sin aviso (cada 30 s).
+  scheduler:
+    <<: *app
+    command: ['scheduler']
+    healthcheck: { disable: true }
+    depends_on:
+      web:
+        condition: service_healthy
+
+  # Espera a web (que corre las migraciones): Reverb lee la caché en base para sus reinicios.
+  # Mientras no está, las pantallas sondean la bitácora (ADR 0007).
+  reverb:
+    <<: *app
+    command: ['reverb']
+    healthcheck: { disable: true }
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  data:

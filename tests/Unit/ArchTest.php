@@ -27,3 +27,8 @@ arch('todo usa tipos estrictos')
 
 arch('sin funciones de depuración olvidadas')
     ->preset()->php();
+
+// La imagen corre con config:cache: env() fuera de config/ devolvería null en producción (ADR 0009).
+arch('nadie fuera de config/ lee env()')
+    ->expect('App')
+    ->not->toUse('env');

@@ -64,7 +64,8 @@ ni en el chat). Ábrelo con tu editor y llena:
 | `ADMIN_TOKEN` | Token del organizador (ya generado en tu `.env` local). |
 | `MODEL_API_KEY` | Meta Model API para Muse (iteración 3). La misma de tus proyectos `muse/`. |
 
-En el homelab (iteración 4) el `.env` vivirá en `~/cuadra/.env` del servidor con permisos `600`.
+En el homelab el `.env` vive en `~/cuadra/.env` del servidor con permisos `600`: `deploy/deploy.sh --sync-env` copia
+el tuyo sin imprimirlo. Guía completa (túnel, webhook, pasar a live, ensayo de $1): [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md).
 
 ## Probar por la API
 
@@ -111,11 +112,11 @@ npm run check       # lo anterior + tsc + Vitest
 npm run e2e         # Playwright: app real + Reverb + simulador (escritorio y celular), axe WCAG 2.2 AA
 ```
 
-- **171 pruebas** Pest: dominio de los cinco casos (reparto al centavo, metas, cupo del taller, abonos, comidas),
+- **179 pruebas** Pest: dominio de los cinco casos (reparto al centavo, metas, cupo del taller, abonos, comidas),
   firma Standard Webhooks con el vector oficial, contrato de Pey (`Http::fake`), flujo webhook → cupo, duplicados por
   `webhook-id` y por `transactionId`, Pey sin confirmar (503), metadata alterada, aviso perdido + conciliación,
   pago tardío sin lugar, privacidad de la cobranza, límites, pantallas + CSP, **el agente** (contrato de Muse con
-  herramientas y foto, autocorrección, rondas acotadas, respaldo sin red, nada se crea), tarjeta colectiva, **evals** y
+  herramientas y foto, autocorrección, rondas acotadas, respaldo sin red, nada se crea), tarjeta colectiva, **evals**, `cuadra:preflight` (sin imprimir secretos) y
   **reglas de arquitectura**.
 - **22 pruebas** Vitest: la cuadrícula de cada caso, avisos en palabras, resultado de un cobro, listas pegadas
   (personas y facturas), borrador del agente, reducción de la foto, formatos.
@@ -125,6 +126,11 @@ npm run e2e         # Playwright: app real + Reverb + simulador (escritorio y ce
   violaciones** en claro y oscuro.
 - **Evals del agente** (`evals/agent.json`, 14 casos, sin LLM-juez): `php artisan cuadra:evals` (guionado, gate al
   100 % dentro de Pest) · `php artisan cuadra:evals --model=muse --min=0.85` (Muse real: cuesta).
+- **Imagen de producción** probada en local: `docker compose` de `deploy/` con los 4 roles, `deploy/smoke.sh` en
+  verde (salud, pantallas, assets, webhook 401, rutas vivas, WebSocket por Caddy, CSP) y un cobro simulado de punta
+  a punta con la mesa actualizándose por Reverb.
+- **CI** (`.github/workflows/ci.yml`, stub del hub `ci/github-franciscodlx`): PHP, web, E2E, imagen + preflight que
+  rechaza live sin llaves, gitleaks.
 - Husky: `commit-msg` → commitlint (Conventional Commits en español) · `pre-commit` → lint-staged (Pint) + `npm run check`.
 
 ## Arquitectura
@@ -144,8 +150,9 @@ Laravel 13 + PHP 8.4 con arquitectura limpia: [`docs/ARCHITECTURE.md`](docs/ARCH
 3. ✅ **Muse como agente** — el organizador describe la bolsa en lenguaje natural o le toma **foto al ticket** (visión) y
    Muse, con **herramientas** (tool calling) que llaman a los mismos casos de uso, propone la bolsa; nada se crea ni se
    cobra sin confirmación humana. Tarjeta colectiva del regalo con los mensajes. Evals deterministas.
-4. **Infra** — imagen FrankenPHP, despliegue en el homelab nitro-lab (`cuadra.franciscodlx.dev`, túnel de Cloudflare),
-   `cuadra:preflight`, smoke sin dinero, CI del hub `ci/`.
+4. ✅ **Infra** — una imagen FrankenPHP con 4 roles (web, worker, scheduler, Reverb detrás de Caddy en un solo puerto),
+   despliegue en el homelab nitro-lab (`cuadra.franciscodlx.dev`, túnel de Cloudflare), `cuadra:preflight`, smoke sin
+   dinero, avisos del simulador por la red interna, CI del hub `ci/`. ADR 0009, [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md).
 5. **Conciliación inteligente** — importar facturas (CSV), pagos que llegan sin referencia → sugerencias de Muse con
    aprobación humana, reporte de cierre y «por devolver» resuelto.
 6. **Ensayo general** — carga con k6 sobre la imagen de producción + auditoría de consistencia, guion de la demo con

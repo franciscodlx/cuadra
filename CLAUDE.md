@@ -19,10 +19,12 @@ al pagar con CoDi (API de Pey); Muse (Meta) como agente desde la iteración 3. G
 - Composición solo en `app/Providers/CuadraServiceProvider.php`.
 - **Pantallas (ADR 0007):** `resources/js`. Lógica en `lib/` pura y con prueba (`grid.ts`, `events.ts`, `payment.ts`, `parse.ts`); las pantallas nunca suman dinero: piden la vista al servidor tras cada hecho. «¡Quedó!» solo con `slot.status = paid`. Cualquier pantalla nueva pasa axe en claro y oscuro (`e2e/accesibilidad.spec.ts`).
 - **Agente (ADR 0008):** las herramientas de `Application/Agent/PoolTools` solo leen o calculan; crear/cerrar/cobrar NUNCA es una herramienta. Toda propuesta pasa por `PoolDraft` + `OpenPool::preview` y se confirma con `POST /api/pools`. Un cambio al prompt o a las herramientas se mide con `php artisan cuadra:evals` (guionado: 100 %; Muse a mano, cuesta). Las pruebas usan el guionado o `Http::fake`, nunca Muse real.
+- **Despliegue (ADR 0009):** `Dockerfile` + `deploy/` (compose de 4 roles, `deploy.sh`, `smoke.sh`). Una variable nueva que en live sea obligatoria va también en `cuadra:preflight` (sin imprimir valores). Nada de `env()` fuera de `config/` (la imagen corre con `config:cache`). Nunca desplegar ni sincronizar `.env` al homelab sin que el usuario lo pida.
 - **Pruebas y scheduler:** no uses `schedule:run` en pruebas (las tareas cada 5/30 s hacen que espere el resto del minuto); llama al caso de uso.
 
 ## Comandos
 
 - `composer check` (Pint + PHPStan nivel 8 + Pest) · `npm run check` (+ tsc + Vitest) · `npm run e2e` (Playwright + axe; levanta `e2e/serve.sh` en :7289 con Reverb en :7288, falla si el puerto está ocupado).
+- `php artisan cuadra:preflight` · `deploy/smoke.sh [url]` (solo lectura, sin dinero) · `docker build -t cuadra .`
 - `php artisan cuadra:evals [--model=muse]` (evals del agente) · `composer demo` (los cinco casos con el simulador) · `composer dev` (app :7280 + cola + scheduler + Reverb :7282 + Vite :7281).
 - Pruebas puntuales: `php artisan test --compact --filter=...`.

@@ -78,3 +78,17 @@ AskMuse (texto / foto reducida a 1600 px) ─▶ POST /api/agent/assist ─▶ A
 Borrador (punteado) ─▶ «Abrir esta bolsa» ─▶ POST /api/pools (el camino de siempre) · o «Ajustarla en el formulario»
 Muse falla ─▶ el guionado repite la conversación (las herramientas no escriben: es seguro)
 ```
+
+## Despliegue (ADR 0009)
+
+```
+Pey / celulares ─https─▶ Cloudflare ─túnel nitro-lab─▶ 127.0.0.1:7280  web (FrankenPHP: cuadra:preflight → migrate → Caddy)
+                                                                         ├─ /app/*  → reverb:8080 (WebSocket)
+                                                                         ├─ /webhooks/* ≤ 64 KB · /api/agent/* ≤ 6 MB
+                                                                         └─ Laravel → /var/lib/cuadra/cuadra.sqlite (volumen)
+                                        worker (cola) · scheduler (apartados 5 s, conciliación 30 s) · reverb — misma imagen
+Simulador ─▶ http://web:7280/webhooks/pey (red interna; nunca de vuelta por Cloudflare)
+```
+
+La infraestructura no agrega capas: `Dockerfile` y `deploy/` solo empaquetan; `cuadra:preflight` es un comando de
+consola que lee configuración. La composición sigue en `CuadraServiceProvider`.

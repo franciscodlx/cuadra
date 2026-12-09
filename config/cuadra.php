@@ -24,6 +24,9 @@ return [
         'charge_ttl_seconds' => (int) env('PEY_CHARGE_TTL_SECONDS', 900),
         // Margen después de expirar en que la conciliación todavía pregunta (el banco puede tardar).
         'reconcile_grace_seconds' => (int) env('PEY_RECONCILE_GRACE_SECONDS', 600),
+        // A dónde entrega el SIMULADOR los avisos firmados. Vacío = APP_URL/webhooks/pey. En contenedores,
+        // la red interna (http://web:7280/webhooks/pey): APP_URL es el dominio público (ADR 0009).
+        'simulator_webhook_url' => env('PEY_SIMULATOR_WEBHOOK_URL'),
     ],
 
     // Minutos que un lugar del taller queda apartado mientras la persona paga.
