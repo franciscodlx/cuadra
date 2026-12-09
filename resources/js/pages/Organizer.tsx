@@ -1,5 +1,6 @@
 import { type FormEvent, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, links, type OpenPoolInput, type PoolEvent, type PoolKind, type PoolSummary, type PoolView, type Proposal, type WebhookDelivery } from '../api';
+import { boot } from '../boot';
 import { AdminGate, useAdminSession } from '../components/AdminGate';
 import { AskMuse } from '../components/AskMuse';
 import { CardEditor } from '../components/CardEditor';
@@ -105,6 +106,11 @@ function Organizer() {
           <button type="button" className="primary" onClick={() => { go(null); }} aria-current={selected === null ? 'page' : undefined}>
             Abrir una bolsa
           </button>
+          {!boot.codi && (
+            <p className="note-box" data-testid="codi-off-organizer">
+              CoDi aún no está activo en tu cuenta de Pey. Mientras tanto, las personas pagan con tarjeta.
+            </p>
+          )}
           <a
             href="/organizar?vista=pagos"
             className={`stray-link${strayCount ? ' has-pending' : ''}`}

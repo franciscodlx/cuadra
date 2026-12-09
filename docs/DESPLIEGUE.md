@@ -84,4 +84,8 @@ Si el preflight falla, `web` no arranca y `deploy.sh` muestra qué falta (sin va
 4. En segundos la cuadrícula se llena y el celular dice «¡Quedó!». En el organizador, **Avisos del banco** muestra
    «aplicado». En portal.pey.mx → Webhook Logs: `200`; los reintentos de Pey se cuentan como repetidos, no como pagos.
 5. Si el banco cobró pero no llegó el aviso: **Conciliar con Pey** (también corre sola cada 30 s).
-6. Si Pey responde «CoDi no activado» (424), paga con **tarjeta** por la liga de pago mientras lo activan.
+6. **Mientras Pey no active CoDi** (ADR 0012): pon `PEY_CODI=off` en el `.env` y corre `deploy/deploy.sh --sync-env`.
+   `/healthz` dirá `"codi":"off"` y el celular ofrecerá solo **tarjeta**. El ensayo es el mismo, pero en el paso 3
+   escaneas el QR de la mesa con la **cámara**, eliges tu parte y pagas con tarjeta en la página de Pey; al volver, la
+   página espera la confirmación del banco. Con `PEY_CODI=auto` Cuadra lo detecta sola al primer rechazo y vuelve a
+   probar CoDi cada 10 minutos. Cuando Pey lo active: `PEY_CODI=auto` y `--sync-env`.

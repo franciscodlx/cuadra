@@ -2,6 +2,19 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Commits: Conventional Commits.
 
+## [1.1.0] — 2026-12-09 · Cobro con tarjeta mientras Pey activa CoDi
+
+### Agregado
+- `PEY_CODI` (`auto` · `on` · `off`): sin CoDi en la cuenta de Pey, el celular ofrece solo tarjeta. En `auto` se
+  detecta al primer rechazo y se vuelve a probar CoDi cada 10 min (`PEY_CODI_RECHECK_SECONDS`) (ADR 0012).
+- `codi` en `/healthz` y en `/api/operator/health`; aviso en el organizador.
+- Prueba E2E de punta a punta del pago con tarjeta, con axe.
+
+### Cambiado
+- Con CoDi apagado, un cobro CoDi se rechaza antes de apartar el lugar y sin llamar a Pey.
+- Si el servidor responde `CODI_NOT_ENABLED`, el celular cambia a tarjeta sin borrar lo escrito y dice que no se
+  cobró nada (antes solo mostraba el error).
+
 ## [1.0.0] — 2026-12-09 · Versión para la demo del Hackatón México 2026
 
 Seis iteraciones, cada una con pruebas, ADR y su commit.

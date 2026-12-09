@@ -34,6 +34,12 @@ it('falla con un PEY_MODE desconocido', function (): void {
     $this->artisan('cuadra:preflight')->assertFailed();
 });
 
+it('falla con un PEY_CODI desconocido (se trataría como auto sin avisar)', function (): void {
+    config(['cuadra.pey.codi' => 'apagado']);
+
+    $this->artisan('cuadra:preflight')->expectsOutputToContain('PEY_CODI es auto, on u off')->assertFailed();
+});
+
 it('en live exige key, secreto whsec_, https y confirmación con Pey', function (): void {
     config([
         'cuadra.pey.mode' => 'live',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Application\Ports\CodiAvailability;
 use App\Providers\CuadraServiceProvider;
 use Illuminate\Contracts\View\View;
 
@@ -13,6 +14,8 @@ use Illuminate\Contracts\View\View;
  */
 final class PageController
 {
+    public function __construct(private readonly CodiAvailability $codi) {}
+
     public function home(): View
     {
         return $this->page('home');
@@ -58,6 +61,8 @@ final class PageController
             'holdMinutes' => (int) config('cuadra.hold_minutes'),
             'realtime' => self::realtime(),
             'agent' => CuadraServiceProvider::usesMuse() ? 'muse' : 'scripted',
+            // false mientras Pey no active CoDi en la cuenta: el celular ofrece solo tarjeta (ADR 0012).
+            'codi' => $this->codi->available(),
         ]]);
     }
 

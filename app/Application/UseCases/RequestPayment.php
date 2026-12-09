@@ -7,6 +7,7 @@ namespace App\Application\UseCases;
 use App\Application\Errors\NotFound;
 use App\Application\Errors\PaymentProviderError;
 use App\Application\Ports\Clock;
+use App\Application\Ports\CodiAvailability;
 use App\Application\Ports\CodiCharge;
 use App\Application\Ports\IdGenerator;
 use App\Application\Ports\PaymentGateway;
@@ -44,12 +45,17 @@ final readonly class RequestPayment
         private UnitOfWork $uow,
         private AfterCommit $afterCommit,
         private int $chargeTtlSeconds,
+        private CodiAvailability $codi,
         /** URL pública: la liga de pago regresa a la página de la bolsa. */
         private string $publicUrl = 'http://localhost',
     ) {}
 
     public function execute(string $poolId, PaymentIntent $intent): PaymentTicket
     {
+        // Sin CoDi en la cuenta no se aparta nada ni se llama a Pey: la persona paga con tarjeta (ADR 0012).
+        if ($intent->channel !== PaymentChannel::PaymentLink && ! $this->codi->available()) {
+            throw new PaymentProviderError('CoDi is not enabled yet (activa CoDi en Pey o paga con tarjeta)', 403, PaymentProviderError::CODI_NOT_ENABLED);
+        }
         $phone = $intent->channel === PaymentChannel::CodiPush
             ? Phone::parse($intent->phone ?? throw new DomainError('Falta el celular'))
             : null;

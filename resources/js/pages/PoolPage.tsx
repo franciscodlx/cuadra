@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api, ApiError, links, type Channel, type PayInput, type PaymentTicket, type PoolEvent, type PoolView, type SlotLink } from '../api';
+import { boot } from '../boot';
 import { Announcer } from '../components/Announcer';
 import { ErrorBanner, Layout } from '../components/Layout';
 import { ChannelFields, PaymentWaiting, pendingPayment, phoneFrom } from '../components/PayFlow';
@@ -7,6 +8,7 @@ import { SlotGrid } from '../components/SlotGrid';
 import { describeEvent } from '../lib/events';
 import { money, slotStatusNames } from '../lib/format';
 import { usePoolLive } from '../lib/live';
+import { defaultChannel, isCodiOff } from '../lib/payment';
 import { useNow } from '../lib/use-now';
 
 /** La bolsa en el celular: ver cómo va, elegir tu parte y pagarla. */
@@ -77,7 +79,8 @@ export function PoolPage({ poolId, slotId }: { poolId: string; slotId: string | 
 }
 
 function PayForm({ pool, slotId, onTicket }: { pool: PoolView; slotId: string | null; onTicket: (t: PaymentTicket) => void }) {
-  const [channel, setChannel] = useState<Channel>('push');
+  const [codi, setCodi] = useState(boot.codi);
+  const [channel, setChannel] = useState<Channel>(defaultChannel(boot.codi));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState<SlotLink | null>(null);
@@ -116,6 +119,13 @@ function PayForm({ pool, slotId, onTicket }: { pool: PoolView; slotId: string | 
     try {
       onTicket(await api.pay(pool.id, input));
     } catch (err) {
+      if (isCodiOff(err)) {
+        // No se apartó ni se cobró nada: se ofrece la tarjeta y lo escrito se queda en el formulario.
+        setCodi(false);
+        setChannel('link');
+        setError('CoDi todavía no está activo. No se cobró nada: ya quedó elegida la tarjeta, confírmalo otra vez para pagar.');
+        return;
+      }
       setError(err instanceof ApiError ? err.message : 'No se pudo pedir el cobro. Revisa tu conexión.');
     } finally {
       setBusy(false);
@@ -149,7 +159,7 @@ function PayForm({ pool, slotId, onTicket }: { pool: PoolView; slotId: string | 
     <form className="pay-form" onSubmit={(e) => void submit(e)} aria-labelledby="pay-title" noValidate={false}>
       <h2 id="pay-title">{pool.kind === 'split' ? 'Elige tu parte' : pool.kind === 'invoices' ? 'Tu factura' : 'Tu parte'}</h2>
       <KindFields pool={pool} link={link} preselected={slotId} />
-      <ChannelFields channel={channel} onChannel={setChannel} />
+      <ChannelFields channel={channel} onChannel={setChannel} codi={codi} />
       {error && <ErrorBanner>{error}</ErrorBanner>}
       <button className="primary" type="submit" disabled={busy}>
         {busy ? 'Pidiendo el cobro…' : button}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, type Channel, type PaymentStatus, type PaymentTicket } from '../api';
 import { boot } from '../boot';
 import { countdown, money, phoneDigits } from '../lib/format';
-import { outcomeOf, type PaymentOutcome } from '../lib/payment';
+import { channelsFor, outcomeOf, type PaymentOutcome } from '../lib/payment';
 import { useNow } from '../lib/use-now';
 import { ErrorBanner } from './Layout';
 import { Qr } from './Qr';
@@ -14,12 +14,26 @@ const channels: { value: Channel; label: string; hint: string }[] = [
 ];
 
 /** El canal y el celular, dentro del formulario de cada tipo de bolsa. */
-export function ChannelFields({ channel, onChannel }: { channel: Channel; onChannel: (c: Channel) => void }) {
+export function ChannelFields({
+  channel,
+  onChannel,
+  codi,
+}: {
+  channel: Channel;
+  onChannel: (c: Channel) => void;
+  codi: boolean;
+}) {
+  const offered = channels.filter((c) => channelsFor(codi).includes(c.value));
   return (
     <>
       <fieldset className="choices">
         <legend>¿Cómo quieres pagar?</legend>
-        {channels.map((c) => (
+        {!codi && (
+          <p className="hint" data-testid="codi-off">
+            Por ahora se paga con tarjeta. El pago con CoDi desde tu app bancaria se activa pronto.
+          </p>
+        )}
+        {offered.map((c) => (
           <label key={c.value} className="choice">
             <input
               type="radio"

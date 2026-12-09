@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Application\Ports\ServiceHealth;
 use App\Application\Ports\WebhookInbox;
 use App\Application\UseCases\ReconcilePayments;
+use App\Infrastructure\Pey\CodiSwitch;
 use App\Providers\CuadraServiceProvider;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,11 +27,12 @@ final class OperatorController
         return response()->json(['deliveries' => $inbox->recent(50, is_string($pool) && $pool !== '' ? $pool : null)]);
     }
 
-    public function health(ServiceHealth $health): JsonResponse
+    public function health(ServiceHealth $health, CodiSwitch $codi): JsonResponse
     {
         return response()->json([
             'mode' => CuadraServiceProvider::isLive() ? 'live' : 'simulator',
             'pey' => $health->last('pey'),
+            'codi' => ['available' => $codi->available(), 'mode' => $codi->mode(), 'last' => $health->last(CodiSwitch::SERVICE)],
         ]);
     }
 }

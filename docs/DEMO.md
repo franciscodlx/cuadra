@@ -36,7 +36,7 @@
 
 | Si pasa esto | Haz esto | Lo que ve la sala |
 | --- | --- | --- |
-| CoDi aún no activo en Pey (424 «CoDi no activado») | Paga con **tarjeta** por la liga de pago desde la página de la bolsa; o demo en copia local en simulador (`composer dev`) con «Simular pago del banco (demo)» | El mismo flujo; en simulador, «demo» en los botones |
+| CoDi aún no activo en Pey | Con `PEY_CODI=off` (o `auto`, que lo detecta al primer rechazo) la página ofrece solo **tarjeta** y el pago se confirma igual (ADR 0012). Sin red ni Pey: copia local en simulador (`composer dev`) con «Simular pago del banco (demo)» | Solo «Tarjeta» en el celular; la cuadrícula se llena igual |
 | Muse tarda o no responde | Nada: contesta el asistente guionado (la pantalla lo avisa) o llena el formulario; sin red: `AGENT_MODEL=scripted` | Un borrador igual, sin leer la foto |
 | Se cae el internet del lugar | Hotspot del celular | La pantalla se reconecta y se pone al día con la bitácora |
 | El WebSocket está bloqueado | Nada: las pantallas sondean cada 2 s («Actualizando cada 2 s») | Igual, con 1–2 s de retraso |

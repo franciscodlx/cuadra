@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\PageController;
 use App\Http\Middleware\ContentSecurityPolicy;
+use App\Infrastructure\Pey\CodiSwitch;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -22,10 +23,12 @@ Route::middleware(ContentSecurityPolicy::class)->group(function () use ($id): vo
     Route::get('/b/{poolId}/tarjeta', [PageController::class, 'card'])->where('poolId', $id)->name('card');
 });
 
-Route::get('/healthz', fn () => response()->json([
+Route::get('/healthz', fn (CodiSwitch $codi) => response()->json([
     'ok' => true,
     'db' => rescue(fn () => DB::select('select 1') !== [], false, report: false),
     'pey' => config('cuadra.pey.mode'),
+    // on/off: lo fijó PEY_CODI · auto-on / auto-off: lo que dijo el último cobro CoDi (ADR 0012).
+    'codi' => $codi->mode() === 'auto' ? ($codi->available() ? 'auto-on' : 'auto-off') : $codi->mode(),
     'realtime' => config('broadcasting.default'),
     'agent' => config('cuadra.agent.model'),
 ]))->name('healthz');

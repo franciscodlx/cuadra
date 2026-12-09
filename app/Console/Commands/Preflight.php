@@ -30,6 +30,7 @@ final class Preflight extends Command
             ['Base de datos accesible', self::dbReachable($db), true],
             ['PEY_API_KEY (modo live)', ! $live || (string) config('cuadra.pey.api_key') !== '', true],
             ['PEY_WEBHOOK_SECRET con prefijo whsec_ (modo live)', ! $live || str_starts_with((string) config('cuadra.pey.webhook_secret'), 'whsec_'), true],
+            ['PEY_CODI es auto, on u off', in_array(config('cuadra.pey.codi'), ['auto', 'on', 'off'], true), true],
             ['APP_URL con https (modo live)', ! $live || str_starts_with((string) config('app.url'), 'https://'), true],
             ['Confirmar cada pago con Pey (modo live)', ! $live || (bool) config('cuadra.pey.confirm_with_provider'), true],
             // El agente tiene respaldo guionado: sin clave Cuadra sigue, solo sin Muse. Es aviso, no error.

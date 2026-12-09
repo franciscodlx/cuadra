@@ -27,6 +27,10 @@ return [
         // A dónde entrega el SIMULADOR los avisos firmados. Vacío = APP_URL/webhooks/pey. En contenedores,
         // la red interna (http://web:7280/webhooks/pey): APP_URL es el dominio público (ADR 0009).
         'simulator_webhook_url' => env('PEY_SIMULATOR_WEBHOOK_URL'),
+        // ¿Se ofrece CoDi (QR, aviso al celular)? auto: sí, hasta que Pey diga que la cuenta no lo tiene activado
+        // (entonces solo tarjeta y se reintenta cada codi_recheck_seconds) · on · off: solo tarjeta (ADR 0012).
+        'codi' => env('PEY_CODI', 'auto'),
+        'codi_recheck_seconds' => (int) env('PEY_CODI_RECHECK_SECONDS', 600),
     ],
 
     // Minutos que un lugar del taller queda apartado mientras la persona paga.

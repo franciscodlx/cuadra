@@ -25,7 +25,7 @@ export function Home() {
           <h1 id="hero-title">Cada lugar es de alguien cuando su pago llega.</h1>
           <p className="lede">
             Cuadra reparte una cuenta, junta un regalo, vende los lugares de un taller, cobra facturas o reparte comidas
-            invitadas. Se paga con CoDi desde la app del banco, el servidor confirma con el banco y nadie cobra dos veces.
+            invitadas. Se paga con CoDi desde la app del banco o con tarjeta, el servidor confirma con el banco y nadie cobra dos veces.
           </p>
           <p>
             <a className="button primary" href="/organizar">

@@ -174,7 +174,11 @@ Laravel 13 + PHP 8.4 con arquitectura limpia: [`docs/ARCHITECTURE.md`](docs/ARCH
    devoluciones marcadas y **reporte de cierre** que comprueba banco = cupos (CSV). ADR 0010.
 6. ✅ **Ensayo general** — `cuadra:audit` (banco ↔ libro ↔ cupos, sin pasar por el dominio), carga con k6 sobre la
    imagen de producción (60 s: 30,275 peticiones, 2,672 pagos, 2,461 avisos repetidos, 0 errores, ningún lugar de más),
-   guion de la demo con plan B ([`docs/DEMO.md`](docs/DEMO.md)). ADR 0011. Falta lo externo: desplegar y el cargo real
-   de $1.
+   guion de la demo con plan B ([`docs/DEMO.md`](docs/DEMO.md)). ADR 0011. Desplegado en live en
+   `cuadra.franciscodlx.dev`.
+7. ✅ **Cobro sin CoDi** — mientras Pey no active CoDi en la cuenta, Cuadra cobra con tarjeta (liga de Pey) sin
+   que nadie lo note como error: `PEY_CODI=auto|on|off`, detección al primer rechazo con reintento cada 10 min, nada
+   se aparta si CoDi no está, el celular cambia a tarjeta sin perder lo escrito, aviso al organizador y `codi` en
+   `/healthz`. ADR 0012. Falta lo externo: el cargo real con tarjeta.
 
 Puertos reservados: 7280 (app), 7281 (Vite), 7282 (Reverb local), 7286 (prueba de carga), 7288 (Reverb E2E), 7289 (E2E).

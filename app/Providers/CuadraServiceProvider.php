@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Application\Agent\PoolTools;
 use App\Application\Ports\Clock;
+use App\Application\Ports\CodiAvailability;
 use App\Application\Ports\EventPublisher;
 use App\Application\Ports\IdGenerator;
 use App\Application\Ports\NotificationReader;
@@ -42,6 +43,7 @@ use App\Infrastructure\Persistence\DbSlotDirectory;
 use App\Infrastructure\Persistence\DbStrayPaymentRepository;
 use App\Infrastructure\Persistence\DbUnitOfWork;
 use App\Infrastructure\Persistence\DbWebhookInbox;
+use App\Infrastructure\Pey\CodiSwitch;
 use App\Infrastructure\Pey\HttpWebhookDelivery;
 use App\Infrastructure\Pey\ObservedPaymentGateway;
 use App\Infrastructure\Pey\PeyHttpGateway;
@@ -131,6 +133,13 @@ final class CuadraServiceProvider extends ServiceProvider
             self::simulatorWebhookUrl(),
         ));
         $this->app->singleton(ServiceHealth::class, CacheServiceHealth::class);
+        $this->app->bind(CodiSwitch::class, fn (Application $app) => new CodiSwitch(
+            (string) config('cuadra.pey.codi'),
+            $app->make(ServiceHealth::class),
+            $app->make(Clock::class),
+            (int) config('cuadra.pey.codi_recheck_seconds'),
+        ));
+        $this->app->bind(CodiAvailability::class, CodiSwitch::class);
         $this->app->bind(PaymentGateway::class, fn (Application $app) => new ObservedPaymentGateway(
             self::isLive()
                 ? new PeyHttpGateway(
